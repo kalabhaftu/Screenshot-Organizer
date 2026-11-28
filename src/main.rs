@@ -571,6 +571,22 @@ fn main() -> anyhow::Result<()> {
 
     let service = Arc::new(RwLock::new(service));
 
+    // Restore last window size, position, and maximized state
+    {
+        let ws = &initial_config.window_state;
+        let w = ws.width.clamp(760.0, 3840.0);
+        let h = ws.height.clamp(520.0, 2160.0);
+        win.window().set_size(slint::LogicalSize::new(w, h));
+        if let (Some(x), Some(y)) = (ws.x, ws.y) {
+            if x >= -100 && y >= -100 && x < 7680 && y < 4320 {
+                win.window().set_position(slint::PhysicalPosition::new(x, y));
+            }
+        }
+        if ws.maximized {
+            win.window().set_maximized(true);
+        }
+    }
+
     {
         let guard = service.read().map_err(|e| anyhow::anyhow!("{}", e))?;
         sync_config_to_window(&win, &initial_config, &initial_ocr_label, initial_emb_ready);
@@ -846,11 +862,24 @@ fn main() -> anyhow::Result<()> {
     win.on_reveal_in_explorer(move |path| {
         #[cfg(target_os = "windows")]
         {
-            let res = std::process::Command::new("explorer")
-                .arg(format!("/select,{}", path.as_str()))
-                .spawn();
-            if res.is_err() {
-                if let Some(parent) = Path::new(path.as_str()).parent() {
+            use std::os::windows::process::CommandExt;
+            let trimmed = path.as_str().trim();
+            let normalized = trimmed
+                .strip_prefix(r"\\?\")
+                .unwrap_or(trimmed)
+                .replace('/', "\\");
+            let target = Path::new(&normalized);
+            if target.exists() {
+                let res = std::process::Command::new("explorer.exe")
+                    .raw_arg(format!("/select,\"{}\"", normalized))
+                    .spawn();
+                if res.is_err() {
+                    if let Some(parent) = target.parent() {
+                        let _ = open::that(parent);
+                    }
+                }
+            } else if let Some(parent) = target.parent() {
+                if parent.exists() {
                     let _ = open::that(parent);
                 }
             }
@@ -1217,6 +1246,36 @@ fn main() -> anyhow::Result<()> {
                 sync_progress_and_models(&w, &guard);
                 sync_folders_to_window(&w, &guard);
             }
+        });
+    }
+
+    // Persist window size, position, and maximized state on close
+    {
+        let svc = Arc::clone(&service);
+        let w_weak = win_weak.clone();
+        win.window().on_close_requested(move || {
+            if let Some(w) = w_weak.upgrade() {
+                let win_ref = w.window();
+                let maximized = win_ref.is_maximized();
+                let scale = win_ref.scale_factor().max(1.0);
+                let logical = win_ref.size().to_logical(scale);
+                let pos = win_ref.position();
+
+                if let Ok(mut guard) = svc.write() {
+                    let mut cfg = guard.config();
+                    cfg.window_state.maximized = maximized;
+                    if !maximized && logical.width >= 760.0 && logical.height >= 520.0 {
+                        cfg.window_state.width = logical.width;
+                        cfg.window_state.height = logical.height;
+                        cfg.window_state.x = Some(pos.x);
+                        cfg.window_state.y = Some(pos.y);
+                    }
+                    if let Err(e) = guard.update_config(cfg) {
+                        warn!("Failed saving window state on close: {}", e);
+                    }
+                }
+            }
+            slint::CloseRequestResponse::HideWindow
         });
     }
 

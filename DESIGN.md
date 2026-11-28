@@ -16,18 +16,19 @@ All colors must reference `Theme.*` tokens—never hardcode off-palette hex valu
 | `Theme.bg-primary` | `#000000` | Main content canvas and modal image stage |
 | `Theme.bg-secondary` | `#070709` | Top bar, left sidebar, preview details panel |
 | `Theme.bg-surface` | `#0b0b0e` | Card thumbnail well / inset media container |
-| `Theme.bg-card` | `#0e0e12` | Cards, secondary buttons, nav items, folder rows |
-| `Theme.bg-hover` | `#17171d` | Hover state for cards, buttons, and nav rows |
+| `Theme.bg-card` | `#111114` | Cards, secondary buttons, nav items, folder rows |
+| `Theme.bg-hover` | `#1c1c21` | Hover state for cards, buttons, and nav rows |
 | `Theme.bg-input` | `#0a0a0d` | Custom search input background |
 | `Theme.bg-overlay` | `#000000d9` | Modal backdrop |
-| `Theme.accent` | `#3b82f6` | Primary actions, active focus ring, score badge |
-| `Theme.accent-hover` | `#60a5fa` | Primary button hover, matched-text highlight |
-| `Theme.accent-subtle` | `#3b82f626` | Text selection highlight |
+| `Theme.accent` | `#e4e4e7` | Monochrome primary actions and score badge |
+| `Theme.accent-hover` | `#ffffff` | Primary button hover and high-emphasis values |
+| `Theme.accent-text` | `#09090b` | High-contrast text/icon color on `Theme.accent` |
+| `Theme.accent-subtle` | `#222228` | Solid neutral active pill and text selection |
 | `Theme.text-primary` | `#f4f4f5` | Titles, filenames, primary values |
 | `Theme.text-secondary` | `#a1a1aa` | Metadata labels, counts, OCR body text |
 | `Theme.text-muted` | `#63636e` | Section headers, placeholders, dates, result count |
-| `Theme.border` | `#1c1c22` | `1px` hairline dividers and resting borders |
-| `Theme.border-strong` | `#2c2c35` | Hover borders, modal frame, badge outline |
+| `Theme.border` | `#1e1e24` | `1px` hairline dividers and resting borders |
+| `Theme.border-strong` | `#3e3e48` | Hover, focus, and active borders |
 | `Theme.success` | `#22c55e` | Indexed count, `OCR` badge text |
 | `Theme.warning` | `#f59e0b` | Pending count |
 | `Theme.error-color` | `#ef4444` | Failed count |
@@ -41,12 +42,14 @@ All colors must reference `Theme.*` tokens—never hardcode off-palette hex valu
 
 ## 4. Vector Iconography
 All icons inherit `Path` on a `16x16` viewbox with `fill: transparent`, `stroke-line-cap: round`, `stroke-line-join: round`, and `1.2px`–`1.8px` stroke width:
-- `SearchIcon` (`14x14`), `GridIcon` (`13x13`–`14x14`), `FolderIcon` (`13x13`), `ImagePlaceholderIcon` (`28x28`), `RefreshIcon` (`13x13`), `PlusIcon` (`13x13`), `CloseIcon` (`10x10`–`12x12`).
+- `SearchIcon`, `FolderIcon`, `ImagePlaceholderIcon`, `RefreshIcon`, `PlusIcon`, `CloseIcon`, `TrashIcon`, `CopyIcon`, `LayersIcon`, `CpuIcon`, `SlidersIcon`, `ActivityIcon`, `SunMoonIcon`, `ChevronLeftIcon`, `ChevronRightIcon`, `SidebarIcon`.
+- Do not place generic 4-rectangle window icons next to the brand title.
 
-## 5. Layout & Component Geometry
-- **Top Bar**: `52px` height, `16px` horizontal padding, separated from content by a `1px` `Theme.border` divider.
-- **Custom Search Bar**: `460px` width, `34px` height, `6px` radius, `1px` border (`Theme.border` resting, `Theme.border-strong` hover, `Theme.accent` focused), `SearchIcon`, `TextInput` (`single-line: true`) with custom placeholder `Text`, and inline `CloseIcon` clear button when non-empty.
-- **Left Sidebar**: `224px` width, `12px` padding, `8px` vertical spacing, separated from grid by a `1px` `Theme.border` divider.
+## 5. Layout, Responsiveness & Z-Order
+- **Window Sizing**: `min-width: 760px`, `min-height: 520px`, `preferred-width: 1024px`, `preferred-height: 680px` (persisted via `WindowState` in `AppConfig`).
+- **Top Bar**: `48px` height, `12px` horizontal padding, includes `SidebarIcon` toggle (`sidebar-open`), clean brand title, navigation tabs, responsive search bar (`min-width: 110px`, `max-width: 420px`, `horizontal-stretch: 1`), and theme toggle.
+- **Hideable Left Sidebar**: `216px` width when `sidebar-open` is true, `10px` padding, `6px` spacing, separated from content by a `1px` `Theme.border` divider.
+- **Scrollable Content Views**: Every `ScrollView` tab (`Indexing`, `Duplicates`, `Models`, `Settings`) binds its inner `VerticalLayout` `width: <scroll>.visible-width` so content wraps cleanly with zero horizontal scrolling.
 - **Main Grid**: `16px` padding, `12px` spacing on `Theme.bg-primary`.
 - **ScreenshotCard**: `200px x 216px`, `8px` radius, `1px` border, `154px` thumbnail well + `1px` `Theme.border` separator + metadata footer.
-- **Preview Modal**: `90% x 94%` centered panel, `10px` radius, `1px` `Theme.border-strong`, `Theme.bg-primary` image stage + `1px` divider + `308px` details sidebar.
+- **Z-Order (Slint declaration order)**: Base layout -> `show-preview` modal (`90% x 94%`, `10px` radius, `308px` inspector) -> `confirm-delete-visible` dialog (topmost).

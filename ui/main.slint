@@ -84,18 +84,19 @@ global Theme {
     out property <color> bg-primary: dark-mode ? #000000 : #f8fafc;
     out property <color> bg-secondary: dark-mode ? #070709 : #ffffff;
     out property <color> bg-surface: dark-mode ? #0b0b0e : #f1f5f9;
-    out property <color> bg-card: dark-mode ? #0e0e12 : #ffffff;
-    out property <color> bg-hover: dark-mode ? #17171d : #e2e8f0;
+    out property <color> bg-card: dark-mode ? #111114 : #ffffff;
+    out property <color> bg-hover: dark-mode ? #1c1c21 : #e2e8f0;
     out property <color> bg-input: dark-mode ? #0a0a0d : #f1f5f9;
     out property <color> bg-overlay: #000000d9;
-    out property <color> accent: #3b82f6;
-    out property <color> accent-hover: #60a5fa;
-    out property <color> accent-subtle: #3b82f626;
-    out property <color> text-primary: dark-mode ? #f4f4f5 : #0f172a;
-    out property <color> text-secondary: dark-mode ? #a1a1aa : #475569;
-    out property <color> text-muted: dark-mode ? #63636e : #64748b;
-    out property <color> border: dark-mode ? #1c1c22 : #e2e8f0;
-    out property <color> border-strong: dark-mode ? #2c2c35 : #cbd5e1;
+    out property <color> accent: dark-mode ? #e4e4e7 : #18181b;
+    out property <color> accent-hover: dark-mode ? #ffffff : #27272a;
+    out property <color> accent-text: dark-mode ? #09090b : #ffffff;
+    out property <color> accent-subtle: dark-mode ? #222228 : #e4e4e7;
+    out property <color> text-primary: dark-mode ? #f4f4f5 : #09090b;
+    out property <color> text-secondary: dark-mode ? #a1a1aa : #52525b;
+    out property <color> text-muted: dark-mode ? #63636e : #71717a;
+    out property <color> border: dark-mode ? #1e1e24 : #e4e4e7;
+    out property <color> border-strong: dark-mode ? #3e3e48 : #a1a1aa;
     out property <color> success: #22c55e;
     out property <color> warning: #f59e0b;
     out property <color> error-color: #ef4444;
@@ -117,10 +118,6 @@ component VectorIcon inherits Path {
 
 component SearchIcon inherits VectorIcon {
     commands: "M 7 2.5 A 4.5 4.5 0 1 0 7 11.5 A 4.5 4.5 0 1 0 7 2.5 Z M 10.5 10.5 L 14 14";
-}
-
-component GridIcon inherits VectorIcon {
-    commands: "M 2 2 H 6.5 V 6.5 H 2 Z M 9.5 2 H 14 V 6.5 H 9.5 Z M 2 9.5 H 6.5 V 14 H 2 Z M 9.5 9.5 H 14 V 14 H 9.5 Z";
 }
 
 component FolderIcon inherits VectorIcon {
@@ -179,6 +176,10 @@ component ChevronRightIcon inherits VectorIcon {
     commands: "M 6 3 L 11 8 L 6 13";
 }
 
+component SidebarIcon inherits VectorIcon {
+    commands: "M 2 3 H 14 V 13 H 2 Z M 6 3 V 13";
+}
+
 // ==================== Reusable Controls ====================
 
 component NavTabButton inherits Rectangle {
@@ -187,10 +188,9 @@ component NavTabButton inherits Rectangle {
     callback clicked();
 
     height: 30px;
-    background: active ? Theme.bg-hover : (ta.has-hover ? Theme.bg-card : transparent);
+    background: active ? Theme.accent-subtle : (ta.has-hover ? Theme.bg-card : transparent);
     border-radius: 6px;
-    border-width: 1px;
-    border-color: active ? Theme.border-strong : transparent;
+    border-width: 0px;
 
     HorizontalLayout {
         padding-left: 10px;
@@ -224,10 +224,10 @@ component FilterPill inherits Rectangle {
     callback clicked();
 
     height: 24px;
-    background: active ? Theme.accent-subtle : (ta.has-hover ? Theme.bg-hover : Theme.bg-card);
+    background: active ? Theme.bg-hover : (ta.has-hover ? Theme.bg-hover : Theme.bg-card);
     border-radius: 4px;
-    border-width: 1px;
-    border-color: active ? Theme.accent : Theme.border;
+    border-width: active ? 0px : 1px;
+    border-color: Theme.border;
 
     HorizontalLayout {
         padding-left: 8px;
@@ -238,7 +238,7 @@ component FilterPill inherits Rectangle {
             text: root.label;
             font-size: 10px;
             font-weight: active ? 600 : 500;
-            color: active ? Theme.accent-hover : Theme.text-secondary;
+            color: active ? Theme.text-primary : Theme.text-secondary;
             vertical-alignment: center;
         }
     }
@@ -258,7 +258,7 @@ component StyledInputBox inherits Rectangle {
     background: Theme.bg-input;
     border-radius: 5px;
     border-width: 1px;
-    border-color: inp.has-focus ? Theme.accent : Theme.border;
+    border-color: inp.has-focus ? Theme.border-strong : Theme.border;
 
     inp := TextInput {
         x: 8px;
@@ -301,7 +301,7 @@ component ActionButton inherits Rectangle {
         : (ta.has-hover ? Theme.bg-hover : Theme.bg-card);
     border-radius: 6px;
     border-width: (primary || danger) ? 0px : 1px;
-    border-color: ta.has-hover ? Theme.border-strong : Theme.border;
+    border-color: Theme.border;
 
     HorizontalLayout {
         padding-left: 12px;
@@ -318,7 +318,10 @@ component ActionButton inherits Rectangle {
             text: root.label;
             font-size: 12px;
             font-weight: 500;
-            color: !enabled ? Theme.text-muted : (primary || danger) ? #ffffff : Theme.text-primary;
+            color: !enabled ? Theme.text-muted
+                : primary ? Theme.accent-text
+                : danger ? #ffffff
+                : Theme.text-primary;
             vertical-alignment: center;
             horizontal-alignment: center;
         }
@@ -417,7 +420,7 @@ component ScreenshotCard inherits Rectangle {
                         font-size: 9px;
                         font-weight: 600;
                         letter-spacing: 0.5px;
-                        color: Theme.accent-hover;
+                        color: Theme.text-primary;
                         horizontal-alignment: center;
                         vertical-alignment: center;
                     }
@@ -437,7 +440,7 @@ component ScreenshotCard inherits Rectangle {
                     text: score + "%";
                     font-size: 10px;
                     font-weight: 600;
-                    color: #ffffff;
+                    color: Theme.accent-text;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }
@@ -514,15 +517,16 @@ component ScreenshotCard inherits Rectangle {
 export component MainWindow inherits Window {
     title: "Screenshot Organizer";
     icon: @image-url("../assets/icon.png");
-    min-width: 980px;
-    min-height: 640px;
-    preferred-width: 1320px;
-    preferred-height: 840px;
+    min-width: 760px;
+    min-height: 520px;
+    preferred-width: 1024px;
+    preferred-height: 680px;
     background: Theme.bg-primary;
 
     // Navigation & Theme
     in-out property <int> active-tab: 0; // 0=Library, 1=Indexing, 2=Duplicates, 3=Models, 4=Settings
     in-out property <bool> dark-mode <=> Theme.dark-mode;
+    in-out property <bool> sidebar-open: true;
 
     // Core Library Models & Counts
     in-out property <[GridItem]> screenshots;
@@ -691,51 +695,62 @@ export component MainWindow inherits Window {
         padding: 0px;
         spacing: 0px;
 
-        // ==================== Top Bar (52px) ====================
+        // ==================== Top Bar (48px) ====================
         Rectangle {
-            height: 52px;
+            height: 48px;
             background: Theme.bg-secondary;
 
             HorizontalLayout {
-                padding-left: 16px;
-                padding-right: 16px;
-                spacing: 12px;
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 8px;
 
-                // Brand title + icon
-                HorizontalLayout {
-                    spacing: 8px;
+                // Sidebar toggle button
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 28px;
+                        height: 28px;
+                        border-radius: 6px;
+                        background: sb-ta.has-hover ? Theme.bg-hover : (root.sidebar-open ? Theme.accent-subtle : transparent);
+                        border-width: 0px;
 
-                    VerticalLayout {
-                        alignment: center;
-                        GridIcon {
-                            width: 14px;
-                            height: 14px;
-                            icon-color: Theme.accent;
-                            stroke-w: 1.6;
+                        SidebarIcon {
+                            width: 13px;
+                            height: 13px;
+                            x: 7.5px;
+                            y: 7.5px;
+                            icon-color: root.sidebar-open ? Theme.text-primary : Theme.text-secondary;
+                        }
+
+                        sb-ta := TouchArea {
+                            clicked => { root.sidebar-open = !root.sidebar-open; }
+                            mouse-cursor: pointer;
                         }
                     }
+                }
 
-                    Text {
-                        text: "Screenshot Organizer";
-                        font-size: 14px;
-                        font-weight: 600;
-                        letter-spacing: 0.2px;
-                        color: Theme.text-primary;
-                        vertical-alignment: center;
-                    }
+                // Brand title (clean text, no generic window icon)
+                Text {
+                    text: "Screenshot Organizer";
+                    font-size: 13px;
+                    font-weight: 600;
+                    letter-spacing: 0.2px;
+                    color: Theme.text-primary;
+                    vertical-alignment: center;
                 }
 
                 // Navigation Tabs
                 VerticalLayout {
                     alignment: center;
                     HorizontalLayout {
-                        spacing: 4px;
+                        spacing: 2px;
 
                         NavTabButton {
                             label: "Library";
                             active: root.active-tab == 0;
                             clicked => { root.active-tab = 0; }
-                            GridIcon { width: 13px; height: 13px; icon-color: root.active-tab == 0 ? Theme.text-primary : Theme.text-secondary; }
+                            ImagePlaceholderIcon { width: 13px; height: 13px; icon-color: root.active-tab == 0 ? Theme.text-primary : Theme.text-secondary; }
                         }
                         NavTabButton {
                             label: root.is-indexing ? "Indexing…" : "Indexing";
@@ -767,18 +782,18 @@ export component MainWindow inherits Window {
                     }
                 }
 
-                Rectangle { horizontal-stretch: 1; }
-
-                // Custom Search Bar (460px x 34px)
+                // Responsive Search Bar (scales cleanly on smaller screens)
                 VerticalLayout {
+                    horizontal-stretch: 1;
                     alignment: center;
                     Rectangle {
-                        width: 460px;
-                        height: 34px;
+                        min-width: 110px;
+                        max-width: 420px;
+                        height: 32px;
                         background: Theme.bg-input;
                         border-radius: 6px;
                         border-width: 1px;
-                        border-color: search-input.has-focus ? Theme.accent : (search-hover.has-hover ? Theme.border-strong : Theme.border);
+                        border-color: search-input.has-focus ? Theme.border-strong : (search-hover.has-hover ? Theme.border-strong : Theme.border);
 
                         search-hover := TouchArea {
                             clicked => { search-input.focus(); }
@@ -793,9 +808,9 @@ export component MainWindow inherits Window {
                             VerticalLayout {
                                 alignment: center;
                                 SearchIcon {
-                                    width: 14px;
-                                    height: 14px;
-                                    icon-color: search-input.has-focus ? Theme.accent : Theme.text-muted;
+                                    width: 13px;
+                                    height: 13px;
+                                    icon-color: search-input.has-focus ? Theme.text-primary : Theme.text-muted;
                                     stroke-w: 1.6;
                                 }
                             }
@@ -827,7 +842,7 @@ export component MainWindow inherits Window {
                                 if root.search-text == "" : Text {
                                     width: 100%;
                                     height: 100%;
-                                    text: "Search OCR text, @usernames, visual concepts, filenames…  ( / )";
+                                    text: "Search text, visual concepts, filenames…  ( / )";
                                     font-size: 12px;
                                     color: Theme.text-muted;
                                     vertical-alignment: center;
@@ -905,18 +920,19 @@ export component MainWindow inherits Window {
             padding: 0px;
             spacing: 0px;
 
-            // Left Sidebar (224px)
-            Rectangle {
-                width: 224px;
+            // Left Sidebar (216px, hideable)
+            if root.sidebar-open : Rectangle {
+                width: 216px;
                 background: Theme.bg-secondary;
 
-                ScrollView {
+                sb-scroll := ScrollView {
                     width: 100%;
                     height: 100%;
 
                     VerticalLayout {
-                        padding: 12px;
-                        spacing: 8px;
+                        width: sb-scroll.visible-width;
+                        padding: 10px;
+                        spacing: 6px;
                         alignment: start;
 
                         // LIBRARY SECTION
@@ -930,10 +946,9 @@ export component MainWindow inherits Window {
 
                         Rectangle {
                             height: 32px;
-                            background: root.selected-folder-id == -1 ? Theme.bg-hover : (all-ta.has-hover ? Theme.bg-card : transparent);
+                            background: root.selected-folder-id == -1 ? Theme.accent-subtle : (all-ta.has-hover ? Theme.bg-card : transparent);
                             border-radius: 6px;
-                            border-width: 1px;
-                            border-color: root.selected-folder-id == -1 ? Theme.border-strong : transparent;
+                            border-width: 0px;
 
                             HorizontalLayout {
                                 padding-left: 10px;
@@ -942,10 +957,10 @@ export component MainWindow inherits Window {
 
                                 VerticalLayout {
                                     alignment: center;
-                                    GridIcon {
+                                    ImagePlaceholderIcon {
                                         width: 13px;
                                         height: 13px;
-                                        icon-color: root.selected-folder-id == -1 ? Theme.accent : Theme.text-secondary;
+                                        icon-color: root.selected-folder-id == -1 ? Theme.text-primary : Theme.text-secondary;
                                     }
                                 }
 
@@ -993,10 +1008,10 @@ export component MainWindow inherits Window {
 
                             for folder in root.folders : Rectangle {
                                 height: 30px;
-                                background: root.selected-folder-id == folder.id ? Theme.bg-hover : (f-ta.has-hover ? Theme.bg-card : transparent);
+                                background: root.selected-folder-id == folder.id ? Theme.accent-subtle : (f-ta.has-hover ? Theme.bg-card : transparent);
                                 border-radius: 5px;
-                                border-width: 1px;
-                                border-color: root.selected-folder-id == folder.id ? Theme.border-strong : Theme.border;
+                                border-width: root.selected-folder-id == folder.id ? 0px : 1px;
+                                border-color: Theme.border;
 
                                 HorizontalLayout {
                                     padding-left: 8px;
@@ -1008,7 +1023,7 @@ export component MainWindow inherits Window {
                                         FolderIcon {
                                             width: 13px;
                                             height: 13px;
-                                            icon-color: root.selected-folder-id == folder.id ? Theme.accent : Theme.text-secondary;
+                                            icon-color: root.selected-folder-id == folder.id ? Theme.text-primary : Theme.text-secondary;
                                         }
                                     }
 
@@ -1080,7 +1095,7 @@ export component MainWindow inherits Window {
                                     PlusIcon {
                                         width: 12px;
                                         height: 12px;
-                                        icon-color: #ffffff;
+                                        icon-color: Theme.accent-text;
                                         stroke-w: 1.8;
                                     }
                                 }
@@ -1089,7 +1104,7 @@ export component MainWindow inherits Window {
                                     text: "Add Folder";
                                     font-size: 12px;
                                     font-weight: 600;
-                                    color: #ffffff;
+                                    color: Theme.accent-text;
                                     vertical-alignment: center;
                                 }
                             }
@@ -1123,7 +1138,7 @@ export component MainWindow inherits Window {
                                     Text {
                                         text: "Reset";
                                         font-size: 10px;
-                                        color: Theme.accent-hover;
+                                        color: clr-flt-ta.has-hover ? Theme.text-primary : Theme.text-secondary;
                                         vertical-alignment: center;
                                     }
                                 }
@@ -1269,7 +1284,7 @@ export component MainWindow inherits Window {
             }
 
             // Sidebar vertical hairline
-            Rectangle {
+            if root.sidebar-open : Rectangle {
                 width: 1px;
                 background: Theme.border;
             }
@@ -1326,7 +1341,7 @@ export component MainWindow inherits Window {
                             FilterPill {
                                 label: root.semantic-ready
                                     ? (root.use-semantic ? "Visual AI: On" : "Visual AI: Off")
-                                    : "Visual AI: Model Not Installed";
+                                    : "Visual AI: Setup";
                                 active: root.use-semantic && root.semantic-ready;
                                 clicked => {
                                     if (root.semantic-ready) {
@@ -1342,7 +1357,7 @@ export component MainWindow inherits Window {
                         VerticalLayout {
                             alignment: center;
                             FilterPill {
-                                label: root.use-fuzzy ? "Typo Tolerance: On" : "Typo Tolerance: Off";
+                                label: root.use-fuzzy ? "Fuzzy: On" : "Fuzzy: Off";
                                 active: root.use-fuzzy;
                                 clicked => {
                                     root.use-fuzzy = !root.use-fuzzy;
@@ -1447,79 +1462,71 @@ export component MainWindow inherits Window {
                 }
 
                 // TAB 1: DEDICATED INDEXING DASHBOARD
-                if root.active-tab == 1 : ScrollView {
+                if root.active-tab == 1 : idx-scroll := ScrollView {
                     width: 100%;
                     height: 100%;
 
                     VerticalLayout {
-                        padding: 24px;
-                        spacing: 16px;
+                        width: idx-scroll.visible-width;
+                        padding: 20px;
+                        spacing: 14px;
                         alignment: start;
 
-                        HorizontalLayout {
-                            spacing: 12px;
+                        VerticalLayout {
+                            spacing: 10px;
                             VerticalLayout {
                                 spacing: 2px;
-                                Text { text: "Background Indexing & Pipeline Status"; font-size: 18px; font-weight: 600; color: Theme.text-primary; }
-                                Text { text: "Active OCR Engine: " + root.ocr-engine-label + " • Originals are never moved or altered."; font-size: 12px; color: Theme.text-secondary; }
+                                Text { text: "Background Indexing & Pipeline Status"; font-size: 16px; font-weight: 600; color: Theme.text-primary; }
+                                Text { text: "Active OCR Engine: " + root.ocr-engine-label + " • Originals are never moved or altered."; font-size: 12px; color: Theme.text-secondary; wrap: word-wrap; }
                             }
-                            Rectangle { horizontal-stretch: 1; }
-                            VerticalLayout {
-                                alignment: center;
+
+                            HorizontalLayout {
+                                spacing: 8px;
                                 ActionButton {
+                                    horizontal-stretch: 0;
                                     label: root.is-paused ? "Resume" : "Pause";
                                     enabled: root.is-indexing;
                                     clicked => { root.indexing-pause-toggled(); }
                                 }
-                            }
-                            VerticalLayout {
-                                alignment: center;
                                 ActionButton {
+                                    horizontal-stretch: 0;
                                     label: "Stop";
                                     enabled: root.is-indexing;
                                     clicked => { root.indexing-stop-requested(); }
                                 }
-                            }
-                            VerticalLayout {
-                                alignment: center;
                                 ActionButton {
-                                    label: "Process Pending OCR & AI";
+                                    horizontal-stretch: 0;
+                                    label: "Process Pending";
                                     primary: true;
                                     clicked => { root.indexing-run-ai-requested(); }
                                 }
-                            }
-                            VerticalLayout {
-                                alignment: center;
                                 ActionButton {
-                                    label: "Re-run OCR All";
+                                    horizontal-stretch: 0;
+                                    label: "Re-run OCR";
                                     enabled: !root.is-indexing && root.total-indexed > 0;
                                     clicked => { root.indexing-reindex-ocr-requested(); }
                                 }
-                            }
-                            VerticalLayout {
-                                alignment: center;
                                 ActionButton {
+                                    horizontal-stretch: 0;
                                     label: "Retry Failed";
                                     enabled: root.failed-count > 0;
                                     clicked => { root.indexing-retry-failed-requested(); }
                                 }
+                                Rectangle { horizontal-stretch: 1; }
                             }
                         }
 
-                        // Metrics row
+                        // Metrics grid (2 balanced rows of 3 for narrow-window responsiveness)
                         HorizontalLayout {
-                            spacing: 12px;
+                            spacing: 10px;
 
                             for metric in [
                                 { label: "DISCOVERED", val: root.total-discovered, accent: Theme.text-primary },
                                 { label: "INDEXED", val: root.total-indexed, accent: Theme.text-primary },
                                 { label: "OCR DONE", val: root.completed-ocr, accent: Theme.success },
-                                { label: "OCR PENDING", val: root.pending-ocr, accent: Theme.warning },
-                                { label: "AI EMBEDDED", val: root.completed-embedding, accent: Theme.accent-hover },
-                                { label: "FAILED", val: root.failed-count, accent: Theme.error-color },
                             ] : Rectangle {
                                 horizontal-stretch: 1;
-                                height: 76px;
+                                height: 72px;
                                 background: Theme.bg-card;
                                 border-radius: 8px;
                                 border-width: 1px;
@@ -1527,9 +1534,33 @@ export component MainWindow inherits Window {
 
                                 VerticalLayout {
                                     padding: 12px;
-                                    spacing: 6px;
+                                    spacing: 4px;
                                     Text { text: metric.label; font-size: 10px; font-weight: 600; letter-spacing: 1.0px; color: Theme.text-muted; }
-                                    Text { text: metric.val; font-size: 22px; font-weight: 600; color: metric.accent; }
+                                    Text { text: metric.val; font-size: 20px; font-weight: 600; color: metric.accent; }
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 10px;
+
+                            for metric in [
+                                { label: "OCR PENDING", val: root.pending-ocr, accent: Theme.warning },
+                                { label: "AI EMBEDDED", val: root.completed-embedding, accent: Theme.text-primary },
+                                { label: "FAILED", val: root.failed-count, accent: Theme.error-color },
+                            ] : Rectangle {
+                                horizontal-stretch: 1;
+                                height: 72px;
+                                background: Theme.bg-card;
+                                border-radius: 8px;
+                                border-width: 1px;
+                                border-color: Theme.border;
+
+                                VerticalLayout {
+                                    padding: 12px;
+                                    spacing: 4px;
+                                    Text { text: metric.label; font-size: 10px; font-weight: 600; letter-spacing: 1.0px; color: Theme.text-muted; }
+                                    Text { text: metric.val; font-size: 20px; font-weight: 600; color: metric.accent; }
                                 }
                             }
                         }
@@ -1616,26 +1647,28 @@ export component MainWindow inherits Window {
                 }
 
                 // TAB 2: DUPLICATE INSPECTOR
-                if root.active-tab == 2 : ScrollView {
+                if root.active-tab == 2 : dup-scroll := ScrollView {
                     width: 100%;
                     height: 100%;
 
                     VerticalLayout {
-                        padding: 24px;
-                        spacing: 16px;
+                        width: dup-scroll.visible-width;
+                        padding: 20px;
+                        spacing: 14px;
                         alignment: start;
 
                         HorizontalLayout {
                             spacing: 12px;
                             VerticalLayout {
+                                horizontal-stretch: 1;
                                 spacing: 2px;
-                                Text { text: "Duplicate & Near-Identical Screenshots"; font-size: 18px; font-weight: 600; color: Theme.text-primary; }
-                                Text { text: "Identified via SHA-256 content hash and 256-bit perceptual gradient hash. Nothing is ever deleted automatically."; font-size: 12px; color: Theme.text-secondary; }
+                                Text { text: "Duplicate & Near-Identical Screenshots"; font-size: 16px; font-weight: 600; color: Theme.text-primary; }
+                                Text { text: "Identified via SHA-256 content hash and 256-bit perceptual gradient hash. Nothing is ever deleted automatically."; font-size: 12px; color: Theme.text-secondary; wrap: word-wrap; }
                             }
-                            Rectangle { horizontal-stretch: 1; }
                             VerticalLayout {
                                 alignment: center;
                                 ActionButton {
+                                    horizontal-stretch: 0;
                                     label: "Refresh Duplicates";
                                     primary: true;
                                     clicked => { root.scan-duplicates-requested(); }
@@ -1731,13 +1764,14 @@ export component MainWindow inherits Window {
                 }
 
                 // TAB 3: LOCAL MODELS & PRIVACY
-                if root.active-tab == 3 : ScrollView {
+                if root.active-tab == 3 : mod-scroll := ScrollView {
                     width: 100%;
                     height: 100%;
 
                     VerticalLayout {
-                        padding: 24px;
-                        spacing: 16px;
+                        width: mod-scroll.visible-width;
+                        padding: 20px;
+                        spacing: 14px;
                         alignment: start;
 
                         Text { text: "Local AI Models & Offline Privacy"; font-size: 18px; font-weight: 600; color: Theme.text-primary; }
@@ -1834,25 +1868,26 @@ export component MainWindow inherits Window {
                 }
 
                 // TAB 4: SETTINGS & RANKING WEIGHTS
-                if root.active-tab == 4 : ScrollView {
+                if root.active-tab == 4 : set-scroll := ScrollView {
                     width: 100%;
                     height: 100%;
 
                     VerticalLayout {
-                        padding: 24px;
-                        spacing: 16px;
+                        width: set-scroll.visible-width;
+                        padding: 20px;
+                        spacing: 14px;
                         alignment: start;
 
                         HorizontalLayout {
-                            spacing: 10px;
-                            Text { text: "Engine & Hybrid Ranking Settings"; font-size: 18px; font-weight: 600; color: Theme.text-primary; vertical-alignment: center; }
+                            spacing: 8px;
+                            Text { text: "Engine & Hybrid Ranking Settings"; font-size: 16px; font-weight: 600; color: Theme.text-primary; vertical-alignment: center; }
                             Rectangle { horizontal-stretch: 1; }
                             if root.settings-saved-toast != "" : Text { text: root.settings-saved-toast; font-size: 12px; color: Theme.success; vertical-alignment: center; }
                             ActionButton { horizontal-stretch: 0; label: "Reset Defaults"; clicked => { root.reset-settings-requested(); } }
                             ActionButton { horizontal-stretch: 0; label: "Save Settings"; primary: true; clicked => { root.save-settings-requested(); } }
                         }
 
-                        // OCR & Pipeline Settings
+                        // OCR & Pipeline Settings (consistent 28px control height & clean stacking)
                         Rectangle {
                             background: Theme.bg-card;
                             border-radius: 8px;
@@ -1860,22 +1895,29 @@ export component MainWindow inherits Window {
                             border-color: Theme.border;
                             VerticalLayout {
                                 padding: 16px;
-                                spacing: 10px;
+                                spacing: 12px;
                                 Text { text: "OCR & BACKGROUND PIPELINE"; font-size: 10px; font-weight: 600; letter-spacing: 1.2px; color: Theme.text-muted; }
 
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    Text { text: "OCR Engine:"; font-size: 12px; color: Theme.text-primary; vertical-alignment: center; width: 160px; }
-                                    FilterPill { label: "Auto (Prefer RapidOCR)"; active: root.settings-ocr-backend == "auto"; clicked => { root.settings-ocr-backend = "auto"; } }
-                                    FilterPill { label: "RapidOCR (ONNX)"; active: root.settings-ocr-backend == "rapidocr"; clicked => { root.settings-ocr-backend = "rapidocr"; } }
-                                    FilterPill { label: "Windows Built-in OCR"; active: root.settings-ocr-backend == "windows_ocr"; clicked => { root.settings-ocr-backend = "windows_ocr"; } }
+                                VerticalLayout {
+                                    spacing: 6px;
+                                    Text { text: "OCR Engine"; font-size: 12px; color: Theme.text-secondary; }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        FilterPill { height: 28px; label: "Auto (Prefer RapidOCR)"; active: root.settings-ocr-backend == "auto"; clicked => { root.settings-ocr-backend = "auto"; } }
+                                        FilterPill { height: 28px; label: "RapidOCR (ONNX)"; active: root.settings-ocr-backend == "rapidocr"; clicked => { root.settings-ocr-backend = "rapidocr"; } }
+                                        FilterPill { height: 28px; label: "Windows Built-in OCR"; active: root.settings-ocr-backend == "windows_ocr"; clicked => { root.settings-ocr-backend = "windows_ocr"; } }
+                                    }
                                 }
 
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    FilterPill { label: root.settings-ocr-enabled ? "OCR Indexing: Enabled" : "OCR Indexing: Disabled"; active: root.settings-ocr-enabled; clicked => { root.settings-ocr-enabled = !root.settings-ocr-enabled; } }
-                                    FilterPill { label: root.settings-emb-enabled ? "Visual AI Embeddings: Enabled" : "Visual AI Embeddings: Disabled"; active: root.settings-emb-enabled; clicked => { root.settings-emb-enabled = !root.settings-emb-enabled; } }
-                                    FilterPill { label: root.settings-watcher-enabled ? "Live File Watcher: Enabled" : "Live File Watcher: Disabled"; active: root.settings-watcher-enabled; clicked => { root.settings-watcher-enabled = !root.settings-watcher-enabled; } }
+                                VerticalLayout {
+                                    spacing: 6px;
+                                    Text { text: "Background Automation"; font-size: 12px; color: Theme.text-secondary; }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        FilterPill { height: 28px; label: root.settings-ocr-enabled ? "OCR Indexing: On" : "OCR Indexing: Off"; active: root.settings-ocr-enabled; clicked => { root.settings-ocr-enabled = !root.settings-ocr-enabled; } }
+                                        FilterPill { height: 28px; label: root.settings-emb-enabled ? "Visual AI: On" : "Visual AI: Off"; active: root.settings-emb-enabled; clicked => { root.settings-emb-enabled = !root.settings-emb-enabled; } }
+                                        FilterPill { height: 28px; label: root.settings-watcher-enabled ? "File Watcher: On" : "File Watcher: Off"; active: root.settings-watcher-enabled; clicked => { root.settings-watcher-enabled = !root.settings-watcher-enabled; } }
+                                    }
                                 }
                             }
                         }
@@ -2071,41 +2113,59 @@ export component MainWindow inherits Window {
                             clip: true;
 
                             // Fit mode with accurate aspect ratio box for normalized OCR overlays
-                            if root.preview-fit : Rectangle {
-                                property <float> img-w: max(1.0, root.selected-image.width);
-                                property <float> img-h: max(1.0, root.selected-image.height);
-                                property <float> avail-w: max(1.0, (stage.width - 24px) / 1px);
-                                property <float> avail-h: max(1.0, (stage.height - 24px) / 1px);
-                                property <float> fit-scale: min(self.avail-w / self.img-w, self.avail-h / self.img-h);
-                                width: self.img-w * self.fit-scale * 1px;
-                                height: self.img-h * self.fit-scale * 1px;
-                                x: (parent.width - self.width) / 2;
-                                y: (parent.height - self.height) / 2;
-
-                                Image {
-                                    width: 100%;
-                                    height: 100%;
-                                    source: root.selected-image;
-                                    image-fit: fill;
+                            if root.preview-fit : TouchArea {
+                                width: 100%;
+                                height: 100%;
+                                scroll-event(ev) => {
+                                    if (ev.delta-y > 0px) {
+                                        root.preview-fit = false;
+                                        root.preview-zoom = min(5.0, root.preview-zoom + 0.15);
+                                        return accept;
+                                    }
+                                    if (ev.delta-y < 0px) {
+                                        root.preview-fit = false;
+                                        root.preview-zoom = max(0.25, root.preview-zoom - 0.15);
+                                        return accept;
+                                    }
+                                    reject
                                 }
 
-                                if root.show-ocr-boxes : Rectangle {
-                                    width: 100%;
-                                    height: 100%;
-                                    for box[bidx] in root.highlight-boxes : Rectangle {
-                                        x: box.x-norm * parent.width;
-                                        y: box.y-norm * parent.height;
-                                        width: max(4px, box.w-norm * parent.width);
-                                        height: max(4px, box.h-norm * parent.height);
-                                        background: bidx == root.selected-region-idx ? #f59e0b55 : (box.is-match ? #3b82f644 : #22c55e18);
-                                        border-width: (bidx == root.selected-region-idx || box.is-match) ? 2px : 1px;
-                                        border-color: bidx == root.selected-region-idx ? Theme.warning : (box.is-match ? Theme.accent-hover : #22c55e66);
-                                        border-radius: 2px;
+                                Rectangle {
+                                    property <float> img-w: max(1.0, root.selected-image.width);
+                                    property <float> img-h: max(1.0, root.selected-image.height);
+                                    property <float> avail-w: max(1.0, (stage.width - 24px) / 1px);
+                                    property <float> avail-h: max(1.0, (stage.height - 24px) / 1px);
+                                    property <float> fit-scale: min(self.avail-w / self.img-w, self.avail-h / self.img-h);
+                                    width: self.img-w * self.fit-scale * 1px;
+                                    height: self.img-h * self.fit-scale * 1px;
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+
+                                    Image {
+                                        width: 100%;
+                                        height: 100%;
+                                        source: root.selected-image;
+                                        image-fit: fill;
+                                    }
+
+                                    if root.show-ocr-boxes : Rectangle {
+                                        width: 100%;
+                                        height: 100%;
+                                        for box[bidx] in root.highlight-boxes : Rectangle {
+                                            x: box.x-norm * parent.width;
+                                            y: box.y-norm * parent.height;
+                                            width: max(4px, box.w-norm * parent.width);
+                                            height: max(4px, box.h-norm * parent.height);
+                                            background: bidx == root.selected-region-idx ? #f59e0b55 : (box.is-match ? #ffffff28 : #22c55e18);
+                                            border-width: (bidx == root.selected-region-idx || box.is-match) ? 2px : 1px;
+                                            border-color: bidx == root.selected-region-idx ? Theme.warning : (box.is-match ? Theme.text-primary : #22c55e66);
+                                            border-radius: 2px;
+                                        }
                                     }
                                 }
                             }
 
-                            // Zoomed pan mode
+                            // Zoomed pan mode (supports drag-to-pan + mouse wheel zoom)
                             if !root.preview-fit : Flickable {
                                 width: 100%;
                                 height: 100%;
@@ -2113,6 +2173,22 @@ export component MainWindow inherits Window {
                                 property <length> zoomed-h: max(1.0, root.selected-image.height) * root.preview-zoom * 1px;
                                 content-width: max(self.width, self.zoomed-w + 24px);
                                 content-height: max(self.height, self.zoomed-h + 24px);
+
+                                TouchArea {
+                                    width: parent.content-width;
+                                    height: parent.content-height;
+                                    scroll-event(ev) => {
+                                        if (ev.delta-y > 0px) {
+                                            root.preview-zoom = min(5.0, root.preview-zoom + 0.15);
+                                            return accept;
+                                        }
+                                        if (ev.delta-y < 0px) {
+                                            root.preview-zoom = max(0.25, root.preview-zoom - 0.15);
+                                            return accept;
+                                        }
+                                        reject
+                                    }
+                                }
 
                                 Rectangle {
                                     width: parent.zoomed-w;
@@ -2135,9 +2211,9 @@ export component MainWindow inherits Window {
                                             y: box.y-norm * parent.height;
                                             width: max(4px, box.w-norm * parent.width);
                                             height: max(4px, box.h-norm * parent.height);
-                                            background: bidx == root.selected-region-idx ? #f59e0b55 : (box.is-match ? #3b82f644 : #22c55e18);
+                                            background: bidx == root.selected-region-idx ? #f59e0b55 : (box.is-match ? #ffffff28 : #22c55e18);
                                             border-width: (bidx == root.selected-region-idx || box.is-match) ? 2px : 1px;
-                                            border-color: bidx == root.selected-region-idx ? Theme.warning : (box.is-match ? Theme.accent-hover : #22c55e66);
+                                            border-color: bidx == root.selected-region-idx ? Theme.warning : (box.is-match ? Theme.text-primary : #22c55e66);
                                             border-radius: 2px;
                                         }
                                     }
@@ -2274,7 +2350,7 @@ export component MainWindow inherits Window {
                                     background: bidx == root.selected-region-idx ? Theme.accent-subtle : (reg-ta.has-hover ? Theme.bg-hover : Theme.bg-card);
                                     border-radius: 4px;
                                     border-width: 1px;
-                                    border-color: bidx == root.selected-region-idx ? Theme.accent : (box.is-match ? Theme.border-strong : Theme.border);
+                                    border-color: bidx == root.selected-region-idx ? Theme.border-strong : (box.is-match ? Theme.border-strong : Theme.border);
 
                                     HorizontalLayout {
                                         padding: 6px;

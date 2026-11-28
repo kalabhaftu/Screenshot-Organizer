@@ -302,6 +302,29 @@ pub struct LocalModelInfo {
     pub status_message: String,
 }
 
+/// Persistent desktop window geometry and state.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WindowState {
+    pub width: f32,
+    pub height: f32,
+    pub x: Option<i32>,
+    pub y: Option<i32>,
+    pub maximized: bool,
+}
+
+impl Default for WindowState {
+    fn default() -> Self {
+        Self {
+            width: 1024.0,
+            height: 680.0,
+            x: None,
+            y: None,
+            maximized: false,
+        }
+    }
+}
+
 /// Persistent user application configuration.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -318,6 +341,7 @@ pub struct AppConfig {
     pub dark_mode: bool,
     pub embedding_dimension: usize,
     pub duplicate_hamming_threshold: u32,
+    pub window_state: WindowState,
 }
 
 impl Default for AppConfig {
@@ -335,6 +359,7 @@ impl Default for AppConfig {
             dark_mode: true,
             embedding_dimension: 512,
             duplicate_hamming_threshold: 18,
+            window_state: WindowState::default(),
         }
     }
 }

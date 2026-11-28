@@ -1,0 +1,92 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0)"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry & target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-release-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-release-
+
+      - name: Run tests before release build
+        run: cargo test --all-targets
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Sign Windows executable (Secrets PFX or local self-signed fallback)
+        shell: pwsh
+        env:
+          WINDOWS_SIGN_PFX_BASE64: ${{ secrets.WINDOWS_SIGN_PFX_BASE64 }}
+          WINDOWS_SIGN_PASSWORD: ${{ secrets.WINDOWS_SIGN_PASSWORD }}
+        run: |
+          $exe = "target\release\screenshot-organizer.exe"
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+
+          if (-not $signtool) {
+            Write-Warning "signtool.exe not found; skipping Authenticode signature."
+            exit 0
+          }
+
+          if ($env:WINDOWS_SIGN_PFX_BASE64) {
+            $pfxPath = "$env:RUNNER_TEMP\codesign.pfx"
+            [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_SIGN_PFX_BASE64))
+            & $signtool sign /f $pfxPath /p $env:WINDOWS_SIGN_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $exe
+            Remove-Item $pfxPath -Force
+          } else {
+            Write-Host "No WINDOWS_SIGN_PFX_BASE64 secret configured; signing with ephemeral self-signed certificate."
+            $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=Screenshot Organizer Local" -CertStoreLocation "Cert:\CurrentUser\My"
+            $pwd = ConvertTo-SecureString -String "local-ci-temp" -Force -AsPlainText
+            $pfxPath = "$env:RUNNER_TEMP\ephemeral.pfx"
+            Export-PfxCertificate -Cert $cert -FilePath $pfxPath -Password $pwd | Out-Null
+            & $signtool sign /f $pfxPath /p "local-ci-temp" /fd SHA256 $exe
+            Remove-Item $pfxPath -Force
+            Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)" -Force
+          }
+
+      - name: Stage release artifacts & SHA256 checksums
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item "target\release\screenshot-organizer.exe" "dist\screenshot-organizer-windows-x86_64.exe"
+          $hash = (Get-FileHash "dist\screenshot-organizer-windows-x86_64.exe" -Algorithm SHA256).Hash.ToLower()
+          "$hash  screenshot-organizer-windows-x86_64.exe" | Out-File -Encoding ascii "dist\SHA256SUMS.txt"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          files: |
+            dist/screenshot-organizer-windows-x86_64.exe
+            dist/SHA256SUMS.txt
