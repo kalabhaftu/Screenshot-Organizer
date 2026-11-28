@@ -1,6 +1,5 @@
 // Main Slint UI definition for Screenshot Organizer
-import { ScrollView, VerticalBox, HorizontalBox, Button, LineEdit, 
-         GridBox, Spinner, ComboBox, Slider, CheckBox, TabWidget } from "std-widgets.slint";
+import { ScrollView } from "std-widgets.slint";
 
 // Data structures
 export struct GridItem {
@@ -24,23 +23,120 @@ export struct FolderItem {
     is-active: bool,
 }
 
-// Theme colors
+// AMOLED Black Design System Tokens
 global Theme {
-    // Dark theme
-    out property <color> bg-primary: #1a1a2e;
-    out property <color> bg-secondary: #16213e;
-    out property <color> bg-card: #1f2940;
-    out property <color> bg-hover: #2a3a5c;
-    out property <color> bg-input: #0f1729;
-    out property <color> accent: #4f8cff;
-    out property <color> accent-hover: #6ba1ff;
-    out property <color> text-primary: #e8eaf0;
-    out property <color> text-secondary: #8892a4;
-    out property <color> text-muted: #5a6377;
-    out property <color> border: #2d3a52;
-    out property <color> success: #4caf50;
-    out property <color> warning: #ff9800;
-    out property <color> error-color: #f44336;
+    out property <color> bg-primary: #000000;
+    out property <color> bg-secondary: #070709;
+    out property <color> bg-surface: #0b0b0e;
+    out property <color> bg-card: #0e0e12;
+    out property <color> bg-hover: #17171d;
+    out property <color> bg-input: #0a0a0d;
+    out property <color> bg-overlay: #000000d9;
+
+    out property <color> accent: #3b82f6;
+    out property <color> accent-hover: #60a5fa;
+    out property <color> accent-subtle: #3b82f626;
+
+    out property <color> text-primary: #f4f4f5;
+    out property <color> text-secondary: #a1a1aa;
+    out property <color> text-muted: #63636e;
+
+    out property <color> border: #1c1c22;
+    out property <color> border-strong: #2c2c35;
+
+    out property <color> success: #22c55e;
+    out property <color> warning: #f59e0b;
+    out property <color> error-color: #ef4444;
+}
+
+// Monochrome vector icons (16x16 viewbox)
+component SearchIcon inherits Path {
+    in property <color> icon-color: Theme.text-muted;
+    width: 14px;
+    height: 14px;
+    viewbox-width: 16;
+    viewbox-height: 16;
+    stroke: icon-color;
+    stroke-width: 1.5px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    commands: "M 6.5 2 A 4.5 4.5 0 1 0 6.5 11 A 4.5 4.5 0 1 0 6.5 2 M 10 10 L 14 14";
+}
+
+component GridIcon inherits Path {
+    in property <color> icon-color: Theme.text-secondary;
+    width: 14px;
+    height: 14px;
+    viewbox-width: 16;
+    viewbox-height: 16;
+    stroke: icon-color;
+    stroke-width: 1.5px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    commands: "M 2 2 L 6.5 2 L 6.5 6.5 L 2 6.5 Z M 9.5 2 L 14 2 L 14 6.5 L 9.5 6.5 Z M 2 9.5 L 6.5 9.5 L 6.5 14 L 2 14 Z M 9.5 9.5 L 14 9.5 L 14 14 L 9.5 14 Z";
+}
+
+component FolderIcon inherits Path {
+    in property <color> icon-color: Theme.text-secondary;
+    width: 14px;
+    height: 14px;
+    viewbox-width: 16;
+    viewbox-height: 16;
+    stroke: icon-color;
+    stroke-width: 1.4px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    commands: "M 1.5 3.5 L 6 3.5 L 7.5 5 L 14.5 5 L 14.5 13 L 1.5 13 Z";
+}
+
+component ImagePlaceholderIcon inherits Path {
+    in property <color> icon-color: Theme.text-muted;
+    width: 28px;
+    height: 28px;
+    viewbox-width: 16;
+    viewbox-height: 16;
+    stroke: icon-color;
+    stroke-width: 1.2px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    commands: "M 2 3 L 14 3 L 14 13 L 2 13 Z M 2.5 11.5 L 6 8 L 8.5 10.5 L 11 8 L 13.5 10.5";
+}
+
+component RefreshIcon inherits Path {
+    in property <color> icon-color: Theme.text-secondary;
+    width: 13px;
+    height: 13px;
+    viewbox-width: 16;
+    viewbox-height: 16;
+    stroke: icon-color;
+    stroke-width: 1.5px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    commands: "M 13 8 A 5 5 0 1 1 11.5 4.5 M 13 2 L 13 5 L 10 5";
+}
+
+component PlusIcon inherits Path {
+    in property <color> icon-color: #ffffff;
+    width: 13px;
+    height: 13px;
+    viewbox-width: 16;
+    viewbox-height: 16;
+    stroke: icon-color;
+    stroke-width: 1.8px;
+    stroke-line-cap: round;
+    commands: "M 8 3 L 8 13 M 3 8 L 13 8";
+}
+
+component CloseIcon inherits Path {
+    in property <color> icon-color: Theme.text-secondary;
+    width: 12px;
+    height: 12px;
+    viewbox-width: 16;
+    viewbox-height: 16;
+    stroke: icon-color;
+    stroke-width: 1.6px;
+    stroke-line-cap: round;
+    commands: "M 4 4 L 12 12 M 12 4 L 4 12";
 }
 
 // Thumbnail card component
@@ -54,11 +150,11 @@ component ScreenshotCard inherits Rectangle {
     callback clicked();
 
     width: 200px;
-    height: 220px;
-    background: Theme.bg-card;
+    height: 216px;
+    background: touch.has-hover ? Theme.bg-hover : Theme.bg-card;
     border-radius: 8px;
     border-width: 1px;
-    border-color: touch.has-hover ? Theme.accent : Theme.border;
+    border-color: touch.has-hover ? Theme.border-strong : Theme.border;
     clip: true;
 
     VerticalLayout {
@@ -67,8 +163,8 @@ component ScreenshotCard inherits Rectangle {
 
         // Thumbnail area
         Rectangle {
-            height: 160px;
-            background: #0d1117;
+            height: 154px;
+            background: Theme.bg-surface;
             clip: true;
 
             if thumbnail-path != "" : Image {
@@ -78,27 +174,29 @@ component ScreenshotCard inherits Rectangle {
                 image-fit: contain;
             }
 
-            if thumbnail-path == "" : Text {
-                text: "📷";
-                font-size: 32px;
-                color: Theme.text-muted;
-                horizontal-alignment: center;
-                vertical-alignment: center;
+            if thumbnail-path == "" : ImagePlaceholderIcon {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                icon-color: Theme.text-muted;
             }
 
             // OCR badge
             if has-ocr : Rectangle {
-                x: parent.width - self.width - 4px;
-                y: 4px;
-                width: 20px;
-                height: 20px;
-                background: Theme.success;
-                border-radius: 10px;
+                x: parent.width - self.width - 6px;
+                y: 6px;
+                width: 32px;
+                height: 18px;
+                background: #000000b8;
+                border-radius: 4px;
+                border-width: 1px;
+                border-color: Theme.border-strong;
 
                 Text {
-                    text: "T";
-                    font-size: 11px;
-                    color: white;
+                    text: "OCR";
+                    font-size: 9px;
+                    font-weight: 600;
+                    letter-spacing: 0.5px;
+                    color: Theme.success;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }
@@ -106,35 +204,46 @@ component ScreenshotCard inherits Rectangle {
 
             // Score badge (when searching)
             if score > 0 : Rectangle {
-                x: 4px;
-                y: 4px;
-                width: 36px;
-                height: 20px;
+                x: 6px;
+                y: 6px;
+                width: 38px;
+                height: 18px;
                 background: Theme.accent;
                 border-radius: 4px;
 
                 Text {
                     text: score + "%";
                     font-size: 10px;
-                    color: white;
+                    font-weight: 600;
+                    color: #ffffff;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }
             }
         }
 
+        // Hairline separator between thumbnail and metadata
+        Rectangle {
+            height: 1px;
+            background: Theme.border;
+        }
+
         // Info area
         Rectangle {
-            height: 60px;
-            background: Theme.bg-card;
+            vertical-stretch: 1;
+            background: transparent;
 
             VerticalLayout {
-                padding: 8px;
-                spacing: 2px;
+                padding-left: 10px;
+                padding-right: 10px;
+                padding-top: 8px;
+                padding-bottom: 8px;
+                spacing: 3px;
 
                 Text {
                     text: file-name;
                     font-size: 11px;
+                    font-weight: 500;
                     color: Theme.text-primary;
                     overflow: elide;
                     horizontal-alignment: left;
@@ -143,14 +252,14 @@ component ScreenshotCard inherits Rectangle {
                 Text {
                     text: date;
                     font-size: 10px;
-                    color: Theme.text-secondary;
+                    color: Theme.text-muted;
                     horizontal-alignment: left;
                 }
 
                 if matched-text != "" : Text {
                     text: matched-text;
                     font-size: 9px;
-                    color: Theme.accent;
+                    color: Theme.accent-hover;
                     overflow: elide;
                     horizontal-alignment: left;
                 }
@@ -211,55 +320,112 @@ export component MainWindow inherits Window {
 
         // Top bar
         Rectangle {
-            height: 56px;
+            height: 52px;
             background: Theme.bg-secondary;
-            border-width: 0px;
 
             HorizontalLayout {
                 padding-left: 16px;
                 padding-right: 16px;
                 spacing: 12px;
-                alignment: center;
 
                 // App title
-                Text {
-                    text: "📸 Screenshot Organizer";
-                    font-size: 18px;
-                    font-weight: 700;
-                    color: Theme.text-primary;
-                    vertical-alignment: center;
+                HorizontalLayout {
+                    spacing: 8px;
+
+                    GridIcon {
+                        icon-color: Theme.accent;
+                        y: (parent.height - self.height) / 2;
+                    }
+
+                    Text {
+                        text: "Screenshot Organizer";
+                        font-size: 14px;
+                        font-weight: 600;
+                        letter-spacing: 0.2px;
+                        color: Theme.text-primary;
+                        vertical-alignment: center;
+                    }
                 }
 
                 // Spacer
                 Rectangle { horizontal-stretch: 1; }
 
-                // Search bar
+                // Custom AMOLED Search Bar (replaces native Windows LineEdit)
                 Rectangle {
-                    width: 450px;
-                    height: 36px;
+                    width: 460px;
+                    height: 34px;
+                    y: (parent.height - self.height) / 2;
                     background: Theme.bg-input;
-                    border-radius: 8px;
+                    border-radius: 6px;
                     border-width: 1px;
-                    border-color: search-input.has-focus ? Theme.accent : Theme.border;
+                    border-color: search-input.has-focus ? Theme.accent : (search-area.has-hover ? Theme.border-strong : Theme.border);
+
+                    search-area := TouchArea {
+                        clicked => { search-input.focus(); }
+                        mouse-cursor: text;
+                    }
 
                     HorizontalLayout {
-                        padding-left: 12px;
+                        padding-left: 10px;
                         padding-right: 8px;
                         spacing: 8px;
-                        alignment: center;
 
-                        Text {
-                            text: "🔍";
-                            font-size: 14px;
-                            vertical-alignment: center;
+                        SearchIcon {
+                            icon-color: search-input.has-focus ? Theme.accent : Theme.text-muted;
+                            y: (parent.height - self.height) / 2;
                         }
 
-                        search-input := LineEdit {
+                        Rectangle {
                             horizontal-stretch: 1;
-                            placeholder-text: "Search screenshots... (text, visual concepts, filenames)";
-                            text <=> root.search-text;
-                            accepted => {
-                                root.search-requested(root.search-text);
+                            height: 100%;
+                            clip: true;
+
+                            if root.search-text == "" : Text {
+                                width: 100%;
+                                height: 100%;
+                                text: "Search text, visual concepts, or filenames...";
+                                font-size: 12px;
+                                color: Theme.text-muted;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+
+                            search-input := TextInput {
+                                width: 100%;
+                                height: 100%;
+                                font-size: 12px;
+                                color: Theme.text-primary;
+                                vertical-alignment: center;
+                                selection-background-color: Theme.accent-subtle;
+                                selection-foreground-color: Theme.text-primary;
+                                text <=> root.search-text;
+                                accepted => {
+                                    root.search-requested(root.search-text);
+                                }
+                            }
+                        }
+
+                        if root.search-text != "" : Rectangle {
+                            width: 22px;
+                            height: 22px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: 4px;
+                            background: clear-touch.has-hover ? Theme.bg-hover : transparent;
+
+                            CloseIcon {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                width: 10px;
+                                height: 10px;
+                                icon-color: clear-touch.has-hover ? Theme.text-primary : Theme.text-muted;
+                            }
+
+                            clear-touch := TouchArea {
+                                clicked => {
+                                    root.search-text = "";
+                                    root.search-requested("");
+                                }
+                                mouse-cursor: pointer;
                             }
                         }
                     }
@@ -268,14 +434,32 @@ export component MainWindow inherits Window {
                 // Spacer
                 Rectangle { horizontal-stretch: 1; }
 
-                // Status
-                Text {
-                    text: total-screenshots + " screenshots";
-                    font-size: 12px;
-                    color: Theme.text-secondary;
-                    vertical-alignment: center;
+                // Status readout
+                HorizontalLayout {
+                    spacing: 10px;
+
+                    if root.is-indexing : Text {
+                        text: "Indexing";
+                        font-size: 11px;
+                        font-weight: 500;
+                        color: Theme.accent;
+                        vertical-alignment: center;
+                    }
+
+                    Text {
+                        text: total-screenshots + " items";
+                        font-size: 12px;
+                        color: Theme.text-secondary;
+                        vertical-alignment: center;
+                    }
                 }
             }
+        }
+
+        // Top bar hairline divider
+        Rectangle {
+            height: 1px;
+            background: Theme.border;
         }
 
         // Content area
@@ -285,9 +469,8 @@ export component MainWindow inherits Window {
 
             // Left sidebar
             Rectangle {
-                width: 220px;
+                width: 224px;
                 background: Theme.bg-secondary;
-                border-width: 0px;
 
                 VerticalLayout {
                     padding: 12px;
@@ -296,31 +479,40 @@ export component MainWindow inherits Window {
                     // Library section
                     Text {
                         text: "LIBRARY";
-                        font-size: 11px;
+                        font-size: 10px;
                         font-weight: 600;
                         color: Theme.text-muted;
-                        letter-spacing: 1px;
+                        letter-spacing: 1.2px;
                     }
 
-                    // All Screenshots button
+                    // All Screenshots nav button
                     Rectangle {
                         height: 32px;
-                        background: Theme.bg-hover;
+                        background: all-touch.has-hover ? Theme.bg-hover : Theme.bg-card;
                         border-radius: 6px;
+                        border-width: 1px;
+                        border-color: Theme.border;
 
                         HorizontalLayout {
                             padding-left: 10px;
                             padding-right: 10px;
-                            alignment: center;
+                            spacing: 8px;
 
-                            Text {
-                                text: "📁 All Screenshots";
-                                font-size: 13px;
-                                color: Theme.text-primary;
-                                vertical-alignment: center;
+                            GridIcon {
+                                width: 13px;
+                                height: 13px;
+                                icon-color: Theme.accent;
+                                y: (parent.height - self.height) / 2;
                             }
 
-                            Rectangle { horizontal-stretch: 1; }
+                            Text {
+                                text: "All Screenshots";
+                                font-size: 12px;
+                                font-weight: 500;
+                                color: Theme.text-primary;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
 
                             Text {
                                 text: total-screenshots;
@@ -330,7 +522,7 @@ export component MainWindow inherits Window {
                             }
                         }
 
-                        TouchArea {
+                        all-touch := TouchArea {
                             clicked => {
                                 root.search-text = "";
                                 root.search-requested("");
@@ -342,10 +534,10 @@ export component MainWindow inherits Window {
                     // Folders list
                     Text {
                         text: "FOLDERS";
-                        font-size: 11px;
+                        font-size: 10px;
                         font-weight: 600;
                         color: Theme.text-muted;
-                        letter-spacing: 1px;
+                        letter-spacing: 1.2px;
                     }
 
                     ScrollView {
@@ -356,16 +548,25 @@ export component MainWindow inherits Window {
 
                             for folder in root.folders : Rectangle {
                                 height: 28px;
-                                background: Theme.bg-card;
-                                border-radius: 4px;
+                                background: folder-touch.has-hover ? Theme.bg-hover : Theme.bg-card;
+                                border-radius: 5px;
+                                border-width: 1px;
+                                border-color: folder-touch.has-hover ? Theme.border-strong : transparent;
 
                                 HorizontalLayout {
                                     padding-left: 8px;
                                     padding-right: 8px;
-                                    alignment: center;
+                                    spacing: 7px;
+
+                                    FolderIcon {
+                                        width: 13px;
+                                        height: 13px;
+                                        icon-color: Theme.text-secondary;
+                                        y: (parent.height - self.height) / 2;
+                                    }
 
                                     Text {
-                                        text: "📂 " + folder.path;
+                                        text: folder.path;
                                         font-size: 11px;
                                         color: Theme.text-primary;
                                         overflow: elide;
@@ -381,7 +582,7 @@ export component MainWindow inherits Window {
                                     }
                                 }
 
-                                TouchArea {
+                                folder-touch := TouchArea {
                                     mouse-cursor: pointer;
                                 }
                             }
@@ -390,20 +591,28 @@ export component MainWindow inherits Window {
 
                     // Add folder button
                     Rectangle {
-                        height: 36px;
-                        background: Theme.accent;
+                        height: 32px;
+                        background: add-touch.has-hover ? Theme.accent-hover : Theme.accent;
                         border-radius: 6px;
 
-                        Text {
-                            text: "+ Add Folder";
-                            font-size: 13px;
-                            font-weight: 600;
-                            color: white;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
+                        HorizontalLayout {
+                            alignment: center;
+                            spacing: 6px;
+
+                            PlusIcon {
+                                y: (parent.height - self.height) / 2;
+                            }
+
+                            Text {
+                                text: "Add Folder";
+                                font-size: 12px;
+                                font-weight: 600;
+                                color: #ffffff;
+                                vertical-alignment: center;
+                            }
                         }
 
-                        TouchArea {
+                        add-touch := TouchArea {
                             clicked => { root.add-folder-requested(); }
                             mouse-cursor: pointer;
                         }
@@ -417,10 +626,10 @@ export component MainWindow inherits Window {
 
                     Text {
                         text: "INDEXING";
-                        font-size: 11px;
+                        font-size: 10px;
                         font-weight: 600;
                         color: Theme.text-muted;
-                        letter-spacing: 1px;
+                        letter-spacing: 1.2px;
                     }
 
                     VerticalLayout {
@@ -428,7 +637,7 @@ export component MainWindow inherits Window {
 
                         HorizontalLayout {
                             Text {
-                                text: "Indexed:";
+                                text: "Indexed";
                                 font-size: 11px;
                                 color: Theme.text-secondary;
                             }
@@ -436,13 +645,14 @@ export component MainWindow inherits Window {
                             Text {
                                 text: total-indexed;
                                 font-size: 11px;
+                                font-weight: 500;
                                 color: Theme.success;
                             }
                         }
 
                         HorizontalLayout {
                             Text {
-                                text: "Pending:";
+                                text: "Pending";
                                 font-size: 11px;
                                 color: Theme.text-secondary;
                             }
@@ -450,13 +660,14 @@ export component MainWindow inherits Window {
                             Text {
                                 text: pending-count;
                                 font-size: 11px;
+                                font-weight: 500;
                                 color: Theme.warning;
                             }
                         }
 
                         HorizontalLayout {
                             Text {
-                                text: "Failed:";
+                                text: "Failed";
                                 font-size: 11px;
                                 color: Theme.text-secondary;
                             }
@@ -464,6 +675,7 @@ export component MainWindow inherits Window {
                             Text {
                                 text: failed-count;
                                 font-size: 11px;
+                                font-weight: 500;
                                 color: Theme.error-color;
                             }
                         }
@@ -471,26 +683,42 @@ export component MainWindow inherits Window {
 
                     // Refresh button
                     Rectangle {
-                        height: 32px;
-                        background: Theme.bg-card;
+                        height: 30px;
+                        background: refresh-touch.has-hover ? Theme.bg-hover : Theme.bg-card;
                         border-radius: 6px;
                         border-width: 1px;
-                        border-color: Theme.border;
+                        border-color: refresh-touch.has-hover ? Theme.border-strong : Theme.border;
 
-                        Text {
-                            text: "🔄 Refresh Index";
-                            font-size: 12px;
-                            color: Theme.text-primary;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
+                        HorizontalLayout {
+                            alignment: center;
+                            spacing: 6px;
+
+                            RefreshIcon {
+                                icon-color: Theme.text-primary;
+                                y: (parent.height - self.height) / 2;
+                            }
+
+                            Text {
+                                text: "Refresh Index";
+                                font-size: 12px;
+                                font-weight: 500;
+                                color: Theme.text-primary;
+                                vertical-alignment: center;
+                            }
                         }
 
-                        TouchArea {
+                        refresh-touch := TouchArea {
                             clicked => { root.refresh-requested(); }
                             mouse-cursor: pointer;
                         }
                     }
                 }
+            }
+
+            // Sidebar hairline divider
+            Rectangle {
+                width: 1px;
+                background: Theme.border;
             }
 
             // Main content - screenshot grid
@@ -510,7 +738,7 @@ export component MainWindow inherits Window {
                             text: root.search-text != "" ?
                                 "Results for \"" + root.search-text + "\"" :
                                 "All Screenshots";
-                            font-size: 16px;
+                            font-size: 14px;
                             font-weight: 600;
                             color: Theme.text-primary;
                             vertical-alignment: center;
@@ -521,7 +749,7 @@ export component MainWindow inherits Window {
                         Text {
                             text: result-count + " results";
                             font-size: 12px;
-                            color: Theme.text-secondary;
+                            color: Theme.text-muted;
                             vertical-alignment: center;
                         }
                     }
@@ -530,12 +758,10 @@ export component MainWindow inherits Window {
                     ScrollView {
                         vertical-stretch: 1;
 
-                        // Wrapping grid layout using Flickable content
                         Flickable {
                             VerticalLayout {
                                 spacing: 12px;
 
-                                // We use a flow-wrap approach with HorizontalLayout rows
                                 for item in root.screenshots : ScreenshotCard {
                                     file-name: item.file-name;
                                     thumbnail-path: item.thumbnail-path;
@@ -559,7 +785,7 @@ export component MainWindow inherits Window {
     if show-preview : Rectangle {
         width: 100%;
         height: 100%;
-        background: #000000cc;
+        background: Theme.bg-overlay;
 
         // Click outside to close
         TouchArea {
@@ -573,9 +799,10 @@ export component MainWindow inherits Window {
             width: parent.width * 90%;
             height: parent.height * 94%;
             background: Theme.bg-secondary;
-            border-radius: 12px;
+            border-radius: 10px;
             border-width: 1px;
-            border-color: Theme.border;
+            border-color: Theme.border-strong;
+            clip: true;
 
             // Block click-through
             TouchArea {}
@@ -587,21 +814,26 @@ export component MainWindow inherits Window {
                 // Image viewer area
                 Rectangle {
                     horizontal-stretch: 2;
-                    background: #0a0a0a;
-                    border-radius: 12px;
+                    background: Theme.bg-primary;
                     clip: true;
 
                     Image {
-                        width: parent.width - 20px;
-                        height: parent.height - 20px;
+                        width: parent.width - 24px;
+                        height: parent.height - 24px;
                         source: root.selected-image;
                         image-fit: contain;
                     }
                 }
 
+                // Hairline divider
+                Rectangle {
+                    width: 1px;
+                    background: Theme.border;
+                }
+
                 // Details sidebar
                 Rectangle {
-                    width: 300px;
+                    width: 308px;
                     background: Theme.bg-secondary;
 
                     VerticalLayout {
@@ -612,20 +844,20 @@ export component MainWindow inherits Window {
                         HorizontalLayout {
                             Rectangle { horizontal-stretch: 1; }
                             Rectangle {
-                                width: 32px;
-                                height: 32px;
-                                background: Theme.bg-card;
-                                border-radius: 16px;
+                                width: 28px;
+                                height: 28px;
+                                background: close-touch.has-hover ? Theme.bg-hover : Theme.bg-card;
+                                border-radius: 6px;
+                                border-width: 1px;
+                                border-color: Theme.border;
 
-                                Text {
-                                    text: "✕";
-                                    font-size: 16px;
-                                    color: Theme.text-primary;
-                                    horizontal-alignment: center;
-                                    vertical-alignment: center;
+                                CloseIcon {
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                    icon-color: close-touch.has-hover ? Theme.text-primary : Theme.text-secondary;
                                 }
 
-                                TouchArea {
+                                close-touch := TouchArea {
                                     clicked => { root.show-preview = false; }
                                     mouse-cursor: pointer;
                                 }
@@ -635,7 +867,7 @@ export component MainWindow inherits Window {
                         // File name
                         Text {
                             text: root.selected-name;
-                            font-size: 16px;
+                            font-size: 15px;
                             font-weight: 600;
                             color: Theme.text-primary;
                             wrap: word-wrap;
@@ -649,16 +881,16 @@ export component MainWindow inherits Window {
                         // Metadata
                         Text {
                             text: "DETAILS";
-                            font-size: 11px;
+                            font-size: 10px;
                             font-weight: 600;
                             color: Theme.text-muted;
-                            letter-spacing: 1px;
+                            letter-spacing: 1.2px;
                         }
 
                         // Format
                         HorizontalLayout {
                             Text {
-                                text: "Format:";
+                                text: "Format";
                                 font-size: 12px;
                                 color: Theme.text-secondary;
                             }
@@ -673,7 +905,7 @@ export component MainWindow inherits Window {
                         // Dimensions
                         HorizontalLayout {
                             Text {
-                                text: "Size:";
+                                text: "Dimensions";
                                 font-size: 12px;
                                 color: Theme.text-secondary;
                             }
@@ -688,7 +920,7 @@ export component MainWindow inherits Window {
                         // File size
                         HorizontalLayout {
                             Text {
-                                text: "File size:";
+                                text: "File size";
                                 font-size: 12px;
                                 color: Theme.text-secondary;
                             }
@@ -703,7 +935,7 @@ export component MainWindow inherits Window {
                         // Date
                         HorizontalLayout {
                             Text {
-                                text: "Date:";
+                                text: "Date";
                                 font-size: 12px;
                                 color: Theme.text-secondary;
                             }
@@ -718,10 +950,10 @@ export component MainWindow inherits Window {
                         // Path
                         Text {
                             text: "LOCATION";
-                            font-size: 11px;
+                            font-size: 10px;
                             font-weight: 600;
                             color: Theme.text-muted;
-                            letter-spacing: 1px;
+                            letter-spacing: 1.2px;
                         }
 
                         Text {
@@ -738,18 +970,19 @@ export component MainWindow inherits Window {
                             Rectangle {
                                 horizontal-stretch: 1;
                                 height: 32px;
-                                background: Theme.accent;
+                                background: open-touch.has-hover ? Theme.accent-hover : Theme.accent;
                                 border-radius: 6px;
 
                                 Text {
                                     text: "Open File";
                                     font-size: 12px;
-                                    color: white;
+                                    font-weight: 600;
+                                    color: #ffffff;
                                     horizontal-alignment: center;
                                     vertical-alignment: center;
                                 }
 
-                                TouchArea {
+                                open-touch := TouchArea {
                                     clicked => { root.open-file-requested(root.selected-path); }
                                     mouse-cursor: pointer;
                                 }
@@ -758,20 +991,21 @@ export component MainWindow inherits Window {
                             Rectangle {
                                 horizontal-stretch: 1;
                                 height: 32px;
-                                background: Theme.bg-card;
+                                background: reveal-touch.has-hover ? Theme.bg-hover : Theme.bg-card;
                                 border-radius: 6px;
                                 border-width: 1px;
-                                border-color: Theme.border;
+                                border-color: reveal-touch.has-hover ? Theme.border-strong : Theme.border;
 
                                 Text {
                                     text: "Show in Folder";
                                     font-size: 12px;
+                                    font-weight: 500;
                                     color: Theme.text-primary;
                                     horizontal-alignment: center;
                                     vertical-alignment: center;
                                 }
 
-                                TouchArea {
+                                reveal-touch := TouchArea {
                                     clicked => { root.reveal-in-explorer(root.selected-path); }
                                     mouse-cursor: pointer;
                                 }
@@ -789,10 +1023,10 @@ export component MainWindow inherits Window {
 
                             Text {
                                 text: "EXTRACTED TEXT";
-                                font-size: 11px;
+                                font-size: 10px;
                                 font-weight: 600;
                                 color: Theme.text-muted;
-                                letter-spacing: 1px;
+                                letter-spacing: 1.2px;
                             }
 
                             ScrollView {
