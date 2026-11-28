@@ -349,7 +349,7 @@ component ScreenshotCard inherits Rectangle {
     callback clicked();
 
     width: 200px;
-    height: 216px;
+    height: 230px;
     background: touch.has-hover ? Theme.bg-hover : Theme.bg-card;
     border-radius: 8px;
     border-width: 1px;
@@ -362,7 +362,7 @@ component ScreenshotCard inherits Rectangle {
 
         // Thumbnail well
         Rectangle {
-            height: 154px;
+            height: 160px;
             background: Theme.bg-surface;
             clip: true;
 
@@ -461,10 +461,11 @@ component ScreenshotCard inherits Rectangle {
             VerticalLayout {
                 padding-left: 8px;
                 padding-right: 8px;
-                padding-top: 6px;
-                padding-bottom: 6px;
-                spacing: 2px;
+                padding-top: 7px;
+                padding-bottom: 7px;
+                spacing: 3px;
 
+                // Row 1: filename (always shown, elided)
                 Text {
                     text: root.file-name;
                     font-size: 11px;
@@ -474,7 +475,16 @@ component ScreenshotCard inherits Rectangle {
                     horizontal-alignment: left;
                 }
 
-                HorizontalLayout {
+                // Row 2: matched-text when available (search mode), else date + format
+                if root.matched-text != "" : Text {
+                    text: root.matched-text;
+                    font-size: 9px;
+                    color: Theme.accent-hover;
+                    overflow: elide;
+                    horizontal-alignment: left;
+                }
+
+                if root.matched-text == "" : HorizontalLayout {
                     spacing: 6px;
 
                     Text {
@@ -482,9 +492,9 @@ component ScreenshotCard inherits Rectangle {
                         font-size: 10px;
                         color: Theme.text-muted;
                         horizontal-alignment: left;
+                        overflow: elide;
+                        horizontal-stretch: 1;
                     }
-
-                    Rectangle { horizontal-stretch: 1; }
 
                     Text {
                         text: root.format;
@@ -493,14 +503,6 @@ component ScreenshotCard inherits Rectangle {
                         color: Theme.text-muted;
                         horizontal-alignment: right;
                     }
-                }
-
-                if root.matched-text != "" : Text {
-                    text: root.matched-text;
-                    font-size: 9px;
-                    color: Theme.accent-hover;
-                    overflow: elide;
-                    horizontal-alignment: left;
                 }
             }
         }
