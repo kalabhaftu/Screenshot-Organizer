@@ -28,3 +28,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 - Isolated Windows Media OCR onto a persistent dedicated MTA worker thread so Slint/winit preserves OLE STA on the GUI main thread without `RPC_E_CHANGED_MODE` panics or COM teardown faults.
 - Unified ONNX Runtime `Environment` sharing between RapidOCR and CLIP sessions to prevent multi-environment initialization conflicts.
+- **Reveal in Explorer** now correctly selects the file in its folder. Previously, paths containing spaces caused Explorer to open the default Documents folder instead of the screenshot's location.
+- **Image preview mouse wheel zoom**: scrolling the mouse wheel while hovering over the full-resolution preview now zooms in/out (±0.15 per tick, clamped 0.25×–5.0×, automatically switching from fit-to-window to zoom mode).
