@@ -23,7 +23,7 @@ sha2 = "0.10"
 hex = "0.4"
 
 # Image hashing (perceptual)
-img_hash = "4.0"
+image_hasher = "3"
 
 # Serialization
 serde = { version = "1", features = ["derive"] }
@@ -54,18 +54,6 @@ walkdir = "2"
 
 # UUID
 uuid = { version = "1", features = ["v4"] }
-
-# Bytemuck for safe byte casting
-bytemuck = { version = "1", features = ["derive"] }
-
-# ONNX Runtime for AI models (CLIP/OCR)
-ort = { version = "2", features = ["download-binaries"] }
-
-# Tokenizer for CLIP text encoding
-tokenizers = { version = "0.21", features = [] }
-
-# ndarray for tensor operations
-ndarray = "0.16"
 
 # Rayon for CPU parallelism
 rayon = "1"

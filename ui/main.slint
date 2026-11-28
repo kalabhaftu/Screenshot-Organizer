@@ -1,0 +1,820 @@
+// Main Slint UI definition for Screenshot Organizer
+import { ScrollView, VerticalBox, HorizontalBox, Button, LineEdit, 
+         GridBox, Spinner, ComboBox, Slider, CheckBox, TabWidget } from "std-widgets.slint";
+
+// Data structures
+export struct GridItem {
+    id: int,
+    file-name: string,
+    file-path: string,
+    thumbnail-path: string,
+    width: int,
+    height: int,
+    format: string,
+    date: string,
+    has-ocr: bool,
+    matched-text: string,
+    score: int,
+}
+
+export struct FolderItem {
+    id: int,
+    path: string,
+    file-count: int,
+    is-active: bool,
+}
+
+// Theme colors
+global Theme {
+    // Dark theme
+    out property <color> bg-primary: #1a1a2e;
+    out property <color> bg-secondary: #16213e;
+    out property <color> bg-card: #1f2940;
+    out property <color> bg-hover: #2a3a5c;
+    out property <color> bg-input: #0f1729;
+    out property <color> accent: #4f8cff;
+    out property <color> accent-hover: #6ba1ff;
+    out property <color> text-primary: #e8eaf0;
+    out property <color> text-secondary: #8892a4;
+    out property <color> text-muted: #5a6377;
+    out property <color> border: #2d3a52;
+    out property <color> success: #4caf50;
+    out property <color> warning: #ff9800;
+    out property <color> error-color: #f44336;
+}
+
+// Thumbnail card component
+component ScreenshotCard inherits Rectangle {
+    in property <string> file-name;
+    in property <string> thumbnail-path;
+    in property <string> date;
+    in property <string> matched-text;
+    in property <bool> has-ocr;
+    in property <int> score;
+    callback clicked();
+
+    width: 200px;
+    height: 220px;
+    background: Theme.bg-card;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: touch.has-hover ? Theme.accent : Theme.border;
+    clip: true;
+
+    VerticalLayout {
+        padding: 0;
+        spacing: 0;
+
+        // Thumbnail area
+        Rectangle {
+            height: 160px;
+            background: #0d1117;
+            clip: true;
+
+            if thumbnail-path != "" : Image {
+                width: 100%;
+                height: 100%;
+                source: @image-url("");
+                image-fit: contain;
+            }
+
+            if thumbnail-path == "" : Text {
+                text: "📷";
+                font-size: 32px;
+                color: Theme.text-muted;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            // OCR badge
+            if has-ocr : Rectangle {
+                x: parent.width - self.width - 4px;
+                y: 4px;
+                width: 20px;
+                height: 20px;
+                background: Theme.success;
+                border-radius: 10px;
+
+                Text {
+                    text: "T";
+                    font-size: 11px;
+                    color: white;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+
+            // Score badge (when searching)
+            if score > 0 : Rectangle {
+                x: 4px;
+                y: 4px;
+                width: 36px;
+                height: 20px;
+                background: Theme.accent;
+                border-radius: 4px;
+
+                Text {
+                    text: score + "%";
+                    font-size: 10px;
+                    color: white;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        // Info area
+        Rectangle {
+            height: 60px;
+            background: Theme.bg-card;
+
+            VerticalLayout {
+                padding: 8px;
+                spacing: 2px;
+
+                Text {
+                    text: file-name;
+                    font-size: 11px;
+                    color: Theme.text-primary;
+                    overflow: elide;
+                    horizontal-alignment: left;
+                }
+
+                Text {
+                    text: date;
+                    font-size: 10px;
+                    color: Theme.text-secondary;
+                    horizontal-alignment: left;
+                }
+
+                if matched-text != "" : Text {
+                    text: matched-text;
+                    font-size: 9px;
+                    color: Theme.accent;
+                    overflow: elide;
+                    horizontal-alignment: left;
+                }
+            }
+        }
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+        mouse-cursor: pointer;
+    }
+}
+
+// Main window
+export component MainWindow inherits Window {
+    title: "Screenshot Organizer";
+    min-width: 900px;
+    min-height: 600px;
+    preferred-width: 1200px;
+    preferred-height: 800px;
+    background: Theme.bg-primary;
+
+    // Properties
+    in-out property <[GridItem]> screenshots;
+    in-out property <[FolderItem]> folders;
+    in-out property <int> total-screenshots: 0;
+    in-out property <int> result-count: 0;
+    in-out property <int> total-indexed: 0;
+    in-out property <int> pending-count: 0;
+    in-out property <int> failed-count: 0;
+    in-out property <bool> is-indexing: false;
+    in-out property <string> search-text: "";
+
+    // Preview properties
+    in-out property <bool> show-preview: false;
+    in-out property <int> selected-id: -1;
+    in-out property <string> selected-name: "";
+    in-out property <string> selected-path: "";
+    in-out property <string> selected-format: "";
+    in-out property <string> selected-dimensions: "";
+    in-out property <string> selected-size: "";
+    in-out property <string> selected-ocr-text: "";
+    in-out property <string> selected-date: "";
+    in-out property <image> selected-image;
+
+    // Callbacks
+    callback search-requested(string);
+    callback add-folder-requested();
+    callback refresh-requested();
+    callback screenshot-selected(int);
+    callback open-file-requested(string);
+    callback reveal-in-explorer(string);
+
+    // Main layout
+    VerticalLayout {
+        padding: 0;
+        spacing: 0;
+
+        // Top bar
+        Rectangle {
+            height: 56px;
+            background: Theme.bg-secondary;
+            border-width: 0px;
+
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 12px;
+                alignment: center;
+
+                // App title
+                Text {
+                    text: "📸 Screenshot Organizer";
+                    font-size: 18px;
+                    font-weight: 700;
+                    color: Theme.text-primary;
+                    vertical-alignment: center;
+                }
+
+                // Spacer
+                Rectangle { horizontal-stretch: 1; }
+
+                // Search bar
+                Rectangle {
+                    width: 450px;
+                    height: 36px;
+                    background: Theme.bg-input;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: search-input.has-focus ? Theme.accent : Theme.border;
+
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 8px;
+                        spacing: 8px;
+                        alignment: center;
+
+                        Text {
+                            text: "🔍";
+                            font-size: 14px;
+                            vertical-alignment: center;
+                        }
+
+                        search-input := LineEdit {
+                            horizontal-stretch: 1;
+                            placeholder-text: "Search screenshots... (text, visual concepts, filenames)";
+                            text <=> root.search-text;
+                            accepted => {
+                                root.search-requested(root.search-text);
+                            }
+                        }
+                    }
+                }
+
+                // Spacer
+                Rectangle { horizontal-stretch: 1; }
+
+                // Status
+                Text {
+                    text: total-screenshots + " screenshots";
+                    font-size: 12px;
+                    color: Theme.text-secondary;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        // Content area
+        HorizontalLayout {
+            padding: 0;
+            spacing: 0;
+
+            // Left sidebar
+            Rectangle {
+                width: 220px;
+                background: Theme.bg-secondary;
+                border-width: 0px;
+
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 8px;
+
+                    // Library section
+                    Text {
+                        text: "LIBRARY";
+                        font-size: 11px;
+                        font-weight: 600;
+                        color: Theme.text-muted;
+                        letter-spacing: 1px;
+                    }
+
+                    // All Screenshots button
+                    Rectangle {
+                        height: 32px;
+                        background: Theme.bg-hover;
+                        border-radius: 6px;
+
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            alignment: center;
+
+                            Text {
+                                text: "📁 All Screenshots";
+                                font-size: 13px;
+                                color: Theme.text-primary;
+                                vertical-alignment: center;
+                            }
+
+                            Rectangle { horizontal-stretch: 1; }
+
+                            Text {
+                                text: total-screenshots;
+                                font-size: 11px;
+                                color: Theme.text-secondary;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        TouchArea {
+                            clicked => {
+                                root.search-text = "";
+                                root.search-requested("");
+                            }
+                            mouse-cursor: pointer;
+                        }
+                    }
+
+                    // Folders list
+                    Text {
+                        text: "FOLDERS";
+                        font-size: 11px;
+                        font-weight: 600;
+                        color: Theme.text-muted;
+                        letter-spacing: 1px;
+                    }
+
+                    ScrollView {
+                        vertical-stretch: 1;
+
+                        VerticalLayout {
+                            spacing: 4px;
+
+                            for folder in root.folders : Rectangle {
+                                height: 28px;
+                                background: Theme.bg-card;
+                                border-radius: 4px;
+
+                                HorizontalLayout {
+                                    padding-left: 8px;
+                                    padding-right: 8px;
+                                    alignment: center;
+
+                                    Text {
+                                        text: "📂 " + folder.path;
+                                        font-size: 11px;
+                                        color: Theme.text-primary;
+                                        overflow: elide;
+                                        vertical-alignment: center;
+                                        horizontal-stretch: 1;
+                                    }
+
+                                    Text {
+                                        text: folder.file-count;
+                                        font-size: 10px;
+                                        color: Theme.text-muted;
+                                        vertical-alignment: center;
+                                    }
+                                }
+
+                                TouchArea {
+                                    mouse-cursor: pointer;
+                                }
+                            }
+                        }
+                    }
+
+                    // Add folder button
+                    Rectangle {
+                        height: 36px;
+                        background: Theme.accent;
+                        border-radius: 6px;
+
+                        Text {
+                            text: "+ Add Folder";
+                            font-size: 13px;
+                            font-weight: 600;
+                            color: white;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+
+                        TouchArea {
+                            clicked => { root.add-folder-requested(); }
+                            mouse-cursor: pointer;
+                        }
+                    }
+
+                    // Indexing status section
+                    Rectangle {
+                        height: 1px;
+                        background: Theme.border;
+                    }
+
+                    Text {
+                        text: "INDEXING";
+                        font-size: 11px;
+                        font-weight: 600;
+                        color: Theme.text-muted;
+                        letter-spacing: 1px;
+                    }
+
+                    VerticalLayout {
+                        spacing: 4px;
+
+                        HorizontalLayout {
+                            Text {
+                                text: "Indexed:";
+                                font-size: 11px;
+                                color: Theme.text-secondary;
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                            Text {
+                                text: total-indexed;
+                                font-size: 11px;
+                                color: Theme.success;
+                            }
+                        }
+
+                        HorizontalLayout {
+                            Text {
+                                text: "Pending:";
+                                font-size: 11px;
+                                color: Theme.text-secondary;
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                            Text {
+                                text: pending-count;
+                                font-size: 11px;
+                                color: Theme.warning;
+                            }
+                        }
+
+                        HorizontalLayout {
+                            Text {
+                                text: "Failed:";
+                                font-size: 11px;
+                                color: Theme.text-secondary;
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                            Text {
+                                text: failed-count;
+                                font-size: 11px;
+                                color: Theme.error-color;
+                            }
+                        }
+                    }
+
+                    // Refresh button
+                    Rectangle {
+                        height: 32px;
+                        background: Theme.bg-card;
+                        border-radius: 6px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+
+                        Text {
+                            text: "🔄 Refresh Index";
+                            font-size: 12px;
+                            color: Theme.text-primary;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+
+                        TouchArea {
+                            clicked => { root.refresh-requested(); }
+                            mouse-cursor: pointer;
+                        }
+                    }
+                }
+            }
+
+            // Main content - screenshot grid
+            Rectangle {
+                horizontal-stretch: 1;
+                background: Theme.bg-primary;
+
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 12px;
+
+                    // Results header
+                    HorizontalLayout {
+                        spacing: 8px;
+
+                        Text {
+                            text: root.search-text != "" ?
+                                "Results for \"" + root.search-text + "\"" :
+                                "All Screenshots";
+                            font-size: 16px;
+                            font-weight: 600;
+                            color: Theme.text-primary;
+                            vertical-alignment: center;
+                        }
+
+                        Rectangle { horizontal-stretch: 1; }
+
+                        Text {
+                            text: result-count + " results";
+                            font-size: 12px;
+                            color: Theme.text-secondary;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    // Screenshot grid
+                    ScrollView {
+                        vertical-stretch: 1;
+
+                        // Wrapping grid layout using Flickable content
+                        Flickable {
+                            VerticalLayout {
+                                spacing: 12px;
+
+                                // We use a flow-wrap approach with HorizontalLayout rows
+                                for item in root.screenshots : ScreenshotCard {
+                                    file-name: item.file-name;
+                                    thumbnail-path: item.thumbnail-path;
+                                    date: item.date;
+                                    matched-text: item.matched-text;
+                                    has-ocr: item.has-ocr;
+                                    score: item.score;
+                                    clicked => {
+                                        root.screenshot-selected(item.id);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Preview overlay
+    if show-preview : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #000000cc;
+
+        // Click outside to close
+        TouchArea {
+            clicked => { root.show-preview = false; }
+        }
+
+        // Preview panel
+        Rectangle {
+            x: parent.width * 5%;
+            y: parent.height * 3%;
+            width: parent.width * 90%;
+            height: parent.height * 94%;
+            background: Theme.bg-secondary;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: Theme.border;
+
+            // Block click-through
+            TouchArea {}
+
+            HorizontalLayout {
+                padding: 0;
+                spacing: 0;
+
+                // Image viewer area
+                Rectangle {
+                    horizontal-stretch: 2;
+                    background: #0a0a0a;
+                    border-radius: 12px;
+                    clip: true;
+
+                    Image {
+                        width: parent.width - 20px;
+                        height: parent.height - 20px;
+                        source: root.selected-image;
+                        image-fit: contain;
+                    }
+                }
+
+                // Details sidebar
+                Rectangle {
+                    width: 300px;
+                    background: Theme.bg-secondary;
+
+                    VerticalLayout {
+                        padding: 20px;
+                        spacing: 12px;
+
+                        // Close button
+                        HorizontalLayout {
+                            Rectangle { horizontal-stretch: 1; }
+                            Rectangle {
+                                width: 32px;
+                                height: 32px;
+                                background: Theme.bg-card;
+                                border-radius: 16px;
+
+                                Text {
+                                    text: "✕";
+                                    font-size: 16px;
+                                    color: Theme.text-primary;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+
+                                TouchArea {
+                                    clicked => { root.show-preview = false; }
+                                    mouse-cursor: pointer;
+                                }
+                            }
+                        }
+
+                        // File name
+                        Text {
+                            text: root.selected-name;
+                            font-size: 16px;
+                            font-weight: 600;
+                            color: Theme.text-primary;
+                            wrap: word-wrap;
+                        }
+
+                        Rectangle {
+                            height: 1px;
+                            background: Theme.border;
+                        }
+
+                        // Metadata
+                        Text {
+                            text: "DETAILS";
+                            font-size: 11px;
+                            font-weight: 600;
+                            color: Theme.text-muted;
+                            letter-spacing: 1px;
+                        }
+
+                        // Format
+                        HorizontalLayout {
+                            Text {
+                                text: "Format:";
+                                font-size: 12px;
+                                color: Theme.text-secondary;
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                            Text {
+                                text: root.selected-format;
+                                font-size: 12px;
+                                color: Theme.text-primary;
+                            }
+                        }
+
+                        // Dimensions
+                        HorizontalLayout {
+                            Text {
+                                text: "Size:";
+                                font-size: 12px;
+                                color: Theme.text-secondary;
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                            Text {
+                                text: root.selected-dimensions;
+                                font-size: 12px;
+                                color: Theme.text-primary;
+                            }
+                        }
+
+                        // File size
+                        HorizontalLayout {
+                            Text {
+                                text: "File size:";
+                                font-size: 12px;
+                                color: Theme.text-secondary;
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                            Text {
+                                text: root.selected-size;
+                                font-size: 12px;
+                                color: Theme.text-primary;
+                            }
+                        }
+
+                        // Date
+                        HorizontalLayout {
+                            Text {
+                                text: "Date:";
+                                font-size: 12px;
+                                color: Theme.text-secondary;
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                            Text {
+                                text: root.selected-date;
+                                font-size: 12px;
+                                color: Theme.text-primary;
+                            }
+                        }
+
+                        // Path
+                        Text {
+                            text: "LOCATION";
+                            font-size: 11px;
+                            font-weight: 600;
+                            color: Theme.text-muted;
+                            letter-spacing: 1px;
+                        }
+
+                        Text {
+                            text: root.selected-path;
+                            font-size: 11px;
+                            color: Theme.text-secondary;
+                            wrap: word-wrap;
+                        }
+
+                        // Action buttons
+                        HorizontalLayout {
+                            spacing: 8px;
+
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                height: 32px;
+                                background: Theme.accent;
+                                border-radius: 6px;
+
+                                Text {
+                                    text: "Open File";
+                                    font-size: 12px;
+                                    color: white;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+
+                                TouchArea {
+                                    clicked => { root.open-file-requested(root.selected-path); }
+                                    mouse-cursor: pointer;
+                                }
+                            }
+
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                height: 32px;
+                                background: Theme.bg-card;
+                                border-radius: 6px;
+                                border-width: 1px;
+                                border-color: Theme.border;
+
+                                Text {
+                                    text: "Show in Folder";
+                                    font-size: 12px;
+                                    color: Theme.text-primary;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+
+                                TouchArea {
+                                    clicked => { root.reveal-in-explorer(root.selected-path); }
+                                    mouse-cursor: pointer;
+                                }
+                            }
+                        }
+
+                        // OCR text section
+                        if root.selected-ocr-text != "" : VerticalLayout {
+                            spacing: 8px;
+
+                            Rectangle {
+                                height: 1px;
+                                background: Theme.border;
+                            }
+
+                            Text {
+                                text: "EXTRACTED TEXT";
+                                font-size: 11px;
+                                font-weight: 600;
+                                color: Theme.text-muted;
+                                letter-spacing: 1px;
+                            }
+
+                            ScrollView {
+                                vertical-stretch: 1;
+                                max-height: 200px;
+
+                                Text {
+                                    text: root.selected-ocr-text;
+                                    font-size: 12px;
+                                    color: Theme.text-secondary;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+
+                        // Stretch filler
+                        Rectangle {
+                            vertical-stretch: 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
