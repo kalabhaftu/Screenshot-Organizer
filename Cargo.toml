@@ -7,23 +7,21 @@ build = "build.rs"
 
 [dependencies]
 # UI Framework
-slint = "1.9"
+slint = { version = "=1.19.0", default-features = false, features = ["std", "backend-default", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2", "image-default-formats"] }
 
-# Database
-rusqlite = { version = "0.32", features = ["bundled", "backup"] }
+# Database (SQLite + FTS5)
+rusqlite = { version = "0.38", features = ["bundled", "backup"] }
 
 # Async runtime
 tokio = { version = "1", features = ["full"] }
 
 # Image processing
 image = { version = "0.25", features = ["png", "jpeg", "webp", "bmp", "tiff"] }
+imagesize = "0.15"
 
 # File hashing
 sha2 = "0.10"
 hex = "0.4"
-
-# Image hashing (perceptual)
-image_hasher = "3"
 
 # Serialization
 serde = { version = "1", features = ["derive"] }
@@ -33,7 +31,7 @@ serde_json = "1"
 chrono = { version = "0.4", features = ["serde"] }
 
 # File watching
-notify = "7"
+notify = "8"
 
 # Logging
 tracing = "0.1"
@@ -43,38 +41,48 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 anyhow = "1"
 thiserror = "2"
 
-# Directory paths
+# Directory paths & file utilities
 dirs = "6"
-
-# Glob patterns
-glob = "0.3"
-
-# File metadata
 walkdir = "2"
-
-# UUID
 uuid = { version = "1", features = ["v4"] }
+
+# Fuzzy matching for typo tolerance
+strsim = "0.11"
+
+# Clipboard & OS integration
+arboard = "3"
+rfd = "0.17"
+open = "5"
 
 # Rayon for CPU parallelism
 rayon = "1"
 
-# Native file dialog
-rfd = "0.15"
+# HTTP client for explicit user-consented model downloads
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
 
-# Open files/URLs
-open = "5"
+# AI Inference: ONNX Runtime, RapidOCR (PP-OCRv4/v5), CLIP/SigLIP Tokenizer
+ort = { version = "=2.0.0-rc.15", features = ["download-binaries", "ndarray", "tls-rustls"] }
+ndarray = "0.17"
+rapidocr-core = { version = "0.2.2", default-features = false, features = ["tokio"] }
+tokenizers = { version = "0.23", default-features = false, features = ["fancy-regex"] }
 
-# Percent encoding
-percent-encoding = "2"
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+    "Media_Ocr",
+    "Graphics_Imaging",
+    "Storage",
+    "Storage_Streams",
+    "Foundation",
+    "Foundation_Collections",
+    "Globalization",
+    "Win32_System_Com",
+] }
 
-# Tempfile
+[dev-dependencies]
 tempfile = "3"
 
-# Rand
-rand = "0.9"
-
 [build-dependencies]
-slint-build = "1.9"
+slint-build = "=1.19.0"
 
 [profile.release]
 opt-level = 3
