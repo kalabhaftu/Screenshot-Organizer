@@ -7,14 +7,13 @@ use anyhow::{bail, Context, Result};
 use image::imageops::FilterType;
 use image::{DynamicImage, ImageReader};
 use ndarray::{Array2, Array4};
-use ort::environment::Environment;
 use ort::session::builder::GraphOptimizationLevel;
 use ort::session::Session;
 use ort::value::TensorRef;
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use tokenizers::Tokenizer;
 use tracing::{debug, error, info, warn};
 
@@ -27,20 +26,8 @@ const CLIP_MAX_SEQ_LEN: usize = 77;
 const CLIP_BOS_TOKEN_ID: i64 = 49406;
 const CLIP_EOS_TOKEN_ID: i64 = 49407;
 
-static ORT_ENV: OnceLock<std::result::Result<Environment, String>> = OnceLock::new();
-
-fn shared_ort_env() -> Result<Environment> {
-    let res = ORT_ENV.get_or_init(|| {
-        ort::init()
-            .with_name("screenshot-organizer")
-            .with_telemetry(false)
-            .build()
-            .map_err(|e| e.to_string())
-    });
-    match res {
-        Ok(env) => Ok(env.clone()),
-        Err(msg) => bail!("Failed to initialize ONNX Runtime environment: {}", msg),
-    }
+fn shared_ort_env() -> Result<ort::environment::Environment> {
+    rapidocr_core::shared_ort_env()
 }
 
 /// Configuration for the CLIP/SigLIP ONNX embedding engine.

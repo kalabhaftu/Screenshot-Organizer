@@ -22,6 +22,7 @@ pub mod types;
 pub mod tokio;
 
 pub use cancellation::{is_cancelled_error, OcrCancellationToken, OcrCancelled};
+pub use inference::shared_ort_env;
 #[cfg(feature = "tokio")]
 pub use tokio::{OcrTask, TokioOcrError, TokioRapidOcr};
 

@@ -14,10 +14,12 @@ use crate::{cancellation::OcrCancellationToken, config::InferenceOptions};
 
 static ORT_ENV: OnceLock<std::result::Result<Environment, String>> = OnceLock::new();
 
-fn shared_ort_env() -> Result<Environment> {
+/// Return the process-wide shared ONNX Runtime [`Environment`].
+pub fn shared_ort_env() -> Result<Environment> {
     let res = ORT_ENV.get_or_init(|| {
         ort::init()
-            .with_name("rapidocr-core")
+            .with_name("screenshot-organizer")
+            .with_telemetry(false)
             .build()
             .map_err(|e| e.to_string())
     });

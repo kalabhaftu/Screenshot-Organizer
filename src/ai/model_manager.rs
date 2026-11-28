@@ -5,7 +5,7 @@ use anyhow::{bail, Context, Result};
 use reqwest::{header, Client, StatusCode};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -134,28 +134,28 @@ impl ModelManager {
                 ModelAsset {
                     filename: "vision_model_quantized.onnx".to_string(),
                     url: "https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/onnx/vision_model_quantized.onnx".to_string(),
-                    fallback_url: None,
+                    fallback_url: Some("https://www.modelscope.cn/api/v1/models/Xenova/clip-vit-base-patch32/repo?Revision=master&FilePath=onnx%2Fvision_model_quantized.onnx".to_string()),
                     expected_bytes: 89_117_001,
                     sha256: None,
                 },
                 ModelAsset {
                     filename: "text_model_quantized.onnx".to_string(),
                     url: "https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/onnx/text_model_quantized.onnx".to_string(),
-                    fallback_url: None,
+                    fallback_url: Some("https://www.modelscope.cn/api/v1/models/Xenova/clip-vit-base-patch32/repo?Revision=master&FilePath=onnx%2Ftext_model_quantized.onnx".to_string()),
                     expected_bytes: 64_504_507,
                     sha256: None,
                 },
                 ModelAsset {
                     filename: "tokenizer.json".to_string(),
                     url: "https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/tokenizer.json".to_string(),
-                    fallback_url: None,
+                    fallback_url: Some("https://www.modelscope.cn/api/v1/models/Xenova/clip-vit-base-patch32/repo?Revision=master&FilePath=tokenizer.json".to_string()),
                     expected_bytes: 2_224_119,
                     sha256: None,
                 },
                 ModelAsset {
                     filename: "config.json".to_string(),
                     url: "https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/config.json".to_string(),
-                    fallback_url: None,
+                    fallback_url: Some("https://www.modelscope.cn/api/v1/models/Xenova/clip-vit-base-patch32/repo?Revision=master&FilePath=config.json".to_string()),
                     expected_bytes: 4_524,
                     sha256: None,
                 },
@@ -317,12 +317,7 @@ impl ModelManager {
         state.total_bytes.store(total_expected, Ordering::SeqCst);
         state.downloaded_bytes.store(0, Ordering::SeqCst);
 
-        let client = Client::builder()
-            .user_agent("ScreenshotOrganizer/0.1 (local-first desktop app)")
-            .local_address(IpAddr::V4(Ipv4Addr::UNSPECIFIED))
-            .connect_timeout(Duration::from_secs(15))
-            .read_timeout(Duration::from_secs(25))
-            .build()?;
+        let client = Self::build_client()?;
 
         let mut completed_prefix_bytes = 0u64;
 
@@ -395,6 +390,29 @@ impl ModelManager {
 
         info!("Successfully installed local model: {}", id.as_str());
         Ok(())
+    }
+
+    fn build_client() -> Result<Client> {
+        Ok(Client::builder()
+            .user_agent("ScreenshotOrganizer/0.1 (local-first desktop app)")
+            .dns_resolver(Arc::new(Ipv4PreferredDnsResolver))
+            .connect_timeout(Duration::from_secs(15))
+            .read_timeout(Duration::from_secs(25))
+            .build()?)
+    }
+
+    /// Download a single asset URL to `target_path` with automatic HTTP `Range` resume and optional SHA-256 check.
+    pub async fn download_url_resumable(
+        url: &str,
+        target_path: &Path,
+        expected_sha256: Option<&str>,
+    ) -> Result<u64> {
+        if let Some(parent) = target_path.parent() {
+            tokio::fs::create_dir_all(parent).await?;
+        }
+        let client = Self::build_client()?;
+        let state = Arc::new(ActiveDownloadState::default());
+        Self::download_single_asset(&client, url, target_path, expected_sha256, 0, &state).await
     }
 
     async fn download_single_asset(
@@ -562,6 +580,25 @@ impl ModelManager {
         }
 
         bail!("Exhausted retries downloading {}", url)
+    }
+}
+
+struct Ipv4PreferredDnsResolver;
+
+impl reqwest::dns::Resolve for Ipv4PreferredDnsResolver {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        let host = name.as_str().to_string();
+        Box::pin(async move {
+            let addrs: Vec<SocketAddr> = tokio::net::lookup_host((host.as_str(), 0)).await?.collect();
+            let mut v4: Vec<SocketAddr> = addrs.iter().copied().filter(|a| a.is_ipv4()).collect();
+            let v6: Vec<SocketAddr> = addrs.into_iter().filter(|a| a.is_ipv6()).collect();
+            if v4.is_empty() {
+                return Ok(Box::new(v6.into_iter()) as reqwest::dns::Addrs);
+            }
+            // Prefer IPv4 endpoints ahead of IPv6 so broken IPv6 routes do not stall downloads
+            v4.extend(v6);
+            Ok(Box::new(v4.into_iter()) as reqwest::dns::Addrs)
+        })
     }
 }
 

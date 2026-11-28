@@ -309,13 +309,16 @@ impl SearchEngine {
         (mag / (1.0 + mag)).clamp(0.0, 1.0)
     }
 
-    /// Map CLIP cosine similarity (~0.17 baseline noise .. ~0.35+ strong match) to 0.0..=1.0.
+    /// Map CLIP cosine similarity (~0.17 baseline noise .. ~0.35 strong .. 1.0 exact)
+    /// monotonically into `0.0..=1.0` while preserving ordering in the high-similarity tail.
     pub fn calibrate_clip_similarity(cosine: f32) -> f64 {
         let c = cosine as f64;
         if c <= 0.16 {
             0.0
+        } else if c <= 0.36 {
+            ((c - 0.16) / 0.20) * 0.85
         } else {
-            ((c - 0.16) / 0.20).clamp(0.0, 1.0)
+            (0.85 + ((c - 0.36) / 0.64) * 0.15).clamp(0.85, 1.0)
         }
     }
 

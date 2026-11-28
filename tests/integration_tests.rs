@@ -676,3 +676,364 @@ fn test_real_local_clip_and_rapidocr_end_to_end() {
     assert_eq!(r_cole.results[0].screenshot.file_name, "img_gamma_03.png");
 }
 
+// -------------------- Minimal Valid ONNX Protobuf Builder for Real ORT Tests --------------------
+
+fn pb_varint(buf: &mut Vec<u8>, mut v: u64) {
+    loop {
+        let mut b = (v & 0x7f) as u8;
+        v >>= 7;
+        if v != 0 {
+            b |= 0x80;
+        }
+        buf.push(b);
+        if v == 0 {
+            break;
+        }
+    }
+}
+
+fn pb_key(buf: &mut Vec<u8>, field: u32, wire: u8) {
+    pb_varint(buf, ((field as u64) << 3) | (wire as u64));
+}
+
+fn pb_int(buf: &mut Vec<u8>, field: u32, v: i64) {
+    pb_key(buf, field, 0);
+    pb_varint(buf, v as u64);
+}
+
+fn pb_bytes(buf: &mut Vec<u8>, field: u32, data: &[u8]) {
+    pb_key(buf, field, 2);
+    pb_varint(buf, data.len() as u64);
+    buf.extend_from_slice(data);
+}
+
+fn pb_str(buf: &mut Vec<u8>, field: u32, s: &str) {
+    pb_bytes(buf, field, s.as_bytes());
+}
+
+fn onnx_value_info(name: &str, elem_type: i32, dims: &[i64]) -> Vec<u8> {
+    let mut shape = Vec::new();
+    for &d in dims {
+        let mut dim = Vec::new();
+        pb_int(&mut dim, 1, d);
+        pb_bytes(&mut shape, 1, &dim);
+    }
+    let mut tensor_type = Vec::new();
+    pb_int(&mut tensor_type, 1, elem_type as i64);
+    pb_bytes(&mut tensor_type, 2, &shape);
+
+    let mut type_proto = Vec::new();
+    pb_bytes(&mut type_proto, 1, &tensor_type);
+
+    let mut vi = Vec::new();
+    pb_str(&mut vi, 1, name);
+    pb_bytes(&mut vi, 2, &type_proto);
+    vi
+}
+
+fn onnx_tensor_f32(name: &str, dims: &[i64], vals: &[f32]) -> Vec<u8> {
+    let mut t = Vec::new();
+    for &d in dims {
+        pb_int(&mut t, 1, d);
+    }
+    pb_int(&mut t, 2, 1); // FLOAT
+    pb_str(&mut t, 8, name);
+    let mut raw = Vec::with_capacity(vals.len() * 4);
+    for &v in vals {
+        raw.extend_from_slice(&v.to_le_bytes());
+    }
+    pb_bytes(&mut t, 9, &raw);
+    t
+}
+
+fn onnx_tensor_i64(name: &str, dims: &[i64], vals: &[i64]) -> Vec<u8> {
+    let mut t = Vec::new();
+    for &d in dims {
+        pb_int(&mut t, 1, d);
+    }
+    pb_int(&mut t, 2, 7); // INT64
+    pb_str(&mut t, 8, name);
+    let mut raw = Vec::with_capacity(vals.len() * 8);
+    for &v in vals {
+        raw.extend_from_slice(&v.to_le_bytes());
+    }
+    pb_bytes(&mut t, 9, &raw);
+    t
+}
+
+fn onnx_attr_int(name: &str, v: i64) -> Vec<u8> {
+    let mut a = Vec::new();
+    pb_str(&mut a, 1, name);
+    pb_int(&mut a, 3, v);
+    pb_int(&mut a, 20, 2); // INT
+    a
+}
+
+fn onnx_attr_ints(name: &str, vals: &[i64]) -> Vec<u8> {
+    let mut a = Vec::new();
+    pb_str(&mut a, 1, name);
+    for &v in vals {
+        pb_int(&mut a, 8, v);
+    }
+    pb_int(&mut a, 20, 7); // INTS
+    a
+}
+
+fn onnx_node(op: &str, inputs: &[&str], outputs: &[&str], attrs: &[Vec<u8>]) -> Vec<u8> {
+    let mut n = Vec::new();
+    for &i in inputs {
+        pb_str(&mut n, 1, i);
+    }
+    for &o in outputs {
+        pb_str(&mut n, 2, o);
+    }
+    pb_str(&mut n, 3, op);
+    pb_str(&mut n, 4, op);
+    for a in attrs {
+        pb_bytes(&mut n, 5, a);
+    }
+    n
+}
+
+fn onnx_model(graph_bytes: &[u8], opset: i64) -> Vec<u8> {
+    let mut m = Vec::new();
+    pb_int(&mut m, 1, 7); // ir_version = 7
+    let mut op = Vec::new();
+    pb_int(&mut op, 2, opset);
+    pb_bytes(&mut m, 8, &op);
+    pb_bytes(&mut m, 7, graph_bytes);
+    m
+}
+
+fn build_test_clip_vision_onnx() -> Vec<u8> {
+    // 3 -> 512 color projection: R->dim0, G->dim1, B->dim2
+    let mut proj = vec![0.0f32; 3 * 512];
+    proj[0] = 1.0;
+    proj[512 + 1] = 1.0;
+    proj[2 * 512 + 2] = 1.0;
+
+    let n1 = onnx_node(
+        "ReduceMean",
+        &["pixel_values"],
+        &["rgb_mean"],
+        &[onnx_attr_ints("axes", &[2, 3]), onnx_attr_int("keepdims", 0)],
+    );
+    let n2 = onnx_node("MatMul", &["rgb_mean", "proj"], &["image_embeds"], &[]);
+
+    let mut g = Vec::new();
+    pb_bytes(&mut g, 1, &n1);
+    pb_bytes(&mut g, 1, &n2);
+    pb_str(&mut g, 2, "clip_vision_test");
+    pb_bytes(&mut g, 5, &onnx_tensor_f32("proj", &[3, 512], &proj));
+    pb_bytes(&mut g, 11, &onnx_value_info("pixel_values", 1, &[1, 3, 224, 224]));
+    pb_bytes(&mut g, 12, &onnx_value_info("image_embeds", 1, &[1, 512]));
+    onnx_model(&g, 12)
+}
+
+fn build_test_clip_text_onnx() -> Vec<u8> {
+    // Vocab ID % 8 -> 8x512 lookup:
+    // Row 1 ("blue"/"car") -> [0, 0, 2.0, ...], Row 2 ("green"/"chart") -> [0, 2.0, 0, ...], Row 3 ("red") -> [2.0, 0, 0, ...]
+    let mut table = vec![0.0f32; 8 * 512];
+    table[512 + 2] = 2.0; // id=1 -> B
+    table[2 * 512 + 1] = 2.0; // id=2 -> G
+    table[3 * 512] = 2.0; // id=3 -> R
+
+    let n_mod = onnx_node("Mod", &["input_ids", "mod_div"], &["mod_ids"], &[]);
+    let n_gather = onnx_node(
+        "Gather",
+        &["vocab_table", "mod_ids"],
+        &["tok_vecs"],
+        &[onnx_attr_int("axis", 0)],
+    );
+    let n_cast = onnx_node(
+        "Cast",
+        &["attention_mask"],
+        &["mask_f"],
+        &[onnx_attr_int("to", 1)],
+    );
+    let n_unsq = onnx_node(
+        "Unsqueeze",
+        &["mask_f"],
+        &["mask_3d"],
+        &[onnx_attr_ints("axes", &[2])],
+    );
+    let n_mul = onnx_node("Mul", &["tok_vecs", "mask_3d"], &["masked_vecs"], &[]);
+    let n_sum = onnx_node(
+        "ReduceSum",
+        &["masked_vecs"],
+        &["text_embeds"],
+        &[onnx_attr_ints("axes", &[1]), onnx_attr_int("keepdims", 0)],
+    );
+
+    let mut g = Vec::new();
+    for node in [n_mod, n_gather, n_cast, n_unsq, n_mul, n_sum] {
+        pb_bytes(&mut g, 1, &node);
+    }
+    pb_str(&mut g, 2, "clip_text_test");
+    pb_bytes(&mut g, 5, &onnx_tensor_i64("mod_div", &[1], &[8]));
+    pb_bytes(&mut g, 5, &onnx_tensor_f32("vocab_table", &[8, 512], &table));
+    pb_bytes(&mut g, 11, &onnx_value_info("input_ids", 7, &[1, 77]));
+    pb_bytes(&mut g, 11, &onnx_value_info("attention_mask", 7, &[1, 77]));
+    pb_bytes(&mut g, 12, &onnx_value_info("text_embeds", 1, &[1, 512]));
+    onnx_model(&g, 12)
+}
+
+#[test]
+fn test_onnx_clip_visual_search_and_hybrid_ranking_offline() {
+    let tmp = TempDir::new().unwrap();
+    let data_dir = tmp.path().join("app_data");
+    let clip_dir = data_dir.join("models").join("clip");
+    let gallery = tmp.path().join("visual_shots");
+    std::fs::create_dir_all(&clip_dir).unwrap();
+    std::fs::create_dir_all(&gallery).unwrap();
+
+    // Install real ONNX models + WordLevel tokenizer into CLIP dir
+    std::fs::write(clip_dir.join("vision_model_quantized.onnx"), build_test_clip_vision_onnx()).unwrap();
+    std::fs::write(clip_dir.join("text_model_quantized.onnx"), build_test_clip_text_onnx()).unwrap();
+    std::fs::write(
+        clip_dir.join("tokenizer.json"),
+        r#"{"version":"1.0","model":{"type":"WordLevel","vocab":{"[UNK]":0,"blue":1,"car":1,"green":2,"chart":2,"red":3},"unk_token":"[UNK]"},"pre_tokenizer":{"type":"Whitespace"}}"#,
+    )
+    .unwrap();
+
+    // Visually distinct PNGs with non-descriptive filenames
+    let p_blue = gallery.join("shot_001.png");
+    let p_green = gallery.join("shot_002.png");
+    let p_red_cole = gallery.join("shot_003.png");
+    DynamicImage::ImageRgb8(RgbImage::from_pixel(320, 240, Rgb([20, 70, 245])))
+        .save_with_format(&p_blue, ImageFormat::Png)
+        .unwrap();
+    DynamicImage::ImageRgb8(RgbImage::from_pixel(320, 240, Rgb([25, 225, 65])))
+        .save_with_format(&p_green, ImageFormat::Png)
+        .unwrap();
+    render_text_screenshot(&p_red_cole, &["COLE REPORT"], [255, 200, 200], [10, 10, 10], 240);
+
+    let mut service = AppService::new(&data_dir).unwrap();
+    let mut cfg = service.config();
+    cfg.embedding_enabled = true;
+    service.update_config(cfg).unwrap();
+    service.reload_ai_models().unwrap();
+    assert!(service.embeddings_available(), "Offline ONNX CLIP session failed to load");
+
+    let folder = service.add_folder(gallery.to_str().unwrap()).unwrap();
+    service.index_folder(&folder.path, folder.id).unwrap();
+    let (_ocr_n, emb_n) = service.process_ai_queues(10).unwrap();
+    assert_eq!(emb_n, 3);
+
+    // Restart AppService -> load 512-dim embeddings from SQLite into RAM cache
+    drop(service);
+    let service2 = AppService::new(&data_dir).unwrap();
+    assert!(service2.embeddings_available());
+
+    let res_blue = service2
+        .search(&SearchQuery {
+            text: "blue car".into(),
+            use_semantic: true,
+            limit: 5,
+            ..Default::default()
+        })
+        .unwrap();
+    assert!(res_blue.used_semantic);
+    let summary_blue: Vec<_> = res_blue
+        .results
+        .iter()
+        .map(|r| {
+            (
+                r.screenshot.file_name.as_str(),
+                r.exact_ocr_score,
+                r.fts_score,
+                r.fuzzy_score,
+                r.semantic_score,
+                r.filename_score,
+                r.combined_score,
+                r.screenshot.ocr_text.as_deref(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        res_blue.results[0].screenshot.file_name, "shot_001.png",
+        "Unexpected ranking for 'blue car': {:?}",
+        summary_blue
+    );
+    assert!(res_blue.results[0].semantic_score > 0.8);
+
+    let res_green = service2
+        .search(&SearchQuery {
+            text: "green chart".into(),
+            use_semantic: true,
+            limit: 5,
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(res_green.results[0].screenshot.file_name, "shot_002.png");
+
+    // Verify exact OCR match still outranks pure visual match when combining text + visual queries
+    if service2.ocr_available() {
+        let res_cole = service2
+            .search(&SearchQuery {
+                text: "COLE".into(),
+                use_semantic: true,
+                limit: 5,
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(res_cole.results[0].screenshot.file_name, "shot_003.png");
+
+        let res_hybrid = service2
+            .search(&SearchQuery {
+                text: "COLE blue".into(),
+                use_semantic: true,
+                limit: 5,
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(res_hybrid.results[0].screenshot.file_name, "shot_003.png");
+    }
+}
+
+#[test]
+fn test_rapidocr_downloaded_ppocrv4_when_present() {
+    use screenshot_organizer::utils::get_data_dir;
+
+    let local_ocr = get_data_dir().join("models").join("ocr").join("ppocrv4-en-mobile");
+    if !local_ocr.join("en_PP-OCRv4_rec_mobile.onnx").exists() {
+        // Skip cleanly on offline machines without pre-downloaded RapidOCR models
+        return;
+    }
+
+    let tmp = TempDir::new().unwrap();
+    let data_dir = tmp.path().join("app_data");
+    mirror_tree(&local_ocr, &data_dir.join("models").join("ocr").join("ppocrv4-en-mobile"));
+
+    let lib = tmp.path().join("rapid_screens");
+    std::fs::create_dir_all(&lib).unwrap();
+    let shot = lib.join("rapid_case.png");
+    render_text_screenshot(
+        &shot,
+        &["SYSTEM CONFIGURATION", "COLE TIKTOK"],
+        [255, 255, 255],
+        [0, 0, 0],
+        40,
+    );
+
+    let mut service = AppService::new(&data_dir).unwrap();
+    let mut cfg = service.config();
+    cfg.ocr_backend = OcrBackend::RapidOcr;
+    cfg.embedding_enabled = false;
+    service.update_config(cfg).unwrap();
+    assert!(service.ocr_engine_label().contains("RapidOCR"));
+
+    let folder = service.add_folder(lib.to_str().unwrap()).unwrap();
+    service.index_folder(&folder.path, folder.id).unwrap();
+    let (ocr_n, _) = service.process_ai_queues(5).unwrap();
+    assert_eq!(ocr_n, 1);
+
+    let saved = service.get_screenshots(Some(folder.id), 5, 0).unwrap();
+    let text = saved[0].ocr_text.as_deref().unwrap_or("");
+    let regions = service.get_ocr_regions(saved[0].id).unwrap();
+    println!("REAL RAPIDOCR OUTPUT: text={:?}, regions={}", text, regions.len());
+    assert!(!text.trim().is_empty());
+    assert!(!regions.is_empty());
+}
+
+

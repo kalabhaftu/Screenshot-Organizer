@@ -422,3 +422,67 @@ fn test_model_manager_inventory_and_utils() {
     assert!(parse_date_start("2025-02-10").is_some());
     assert!(parse_date_end("2025-02-10").is_some());
 }
+
+#[test]
+fn test_model_manager_http_range_resume_and_sha256_verification() {
+    use sha2::{Digest, Sha256};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    let tmp = TempDir::new().unwrap();
+    let dest = tmp.path().join("resumed_model.onnx");
+
+    let payload: Vec<u8> = (0..16_384u32).map(|i| (i % 251) as u8).collect();
+    let expected_sha = hex::encode(Sha256::digest(&payload));
+
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    rt.block_on(async {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let payload_srv = payload.clone();
+
+        let srv = tokio::spawn(async move {
+            // Request 1: send HTTP 200 with Content-Length = full length, then drop after 4096 bytes
+            let (mut s1, _) = listener.accept().await.unwrap();
+            let mut buf = [0u8; 1024];
+            let _ = s1.read(&mut buf).await.unwrap();
+            let hdr1 = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n",
+                payload_srv.len()
+            );
+            s1.write_all(hdr1.as_bytes()).await.unwrap();
+            s1.write_all(&payload_srv[..4096]).await.unwrap();
+            s1.flush().await.unwrap();
+            drop(s1);
+
+            // Request 2: expect Range: bytes=4096- and send 206 Partial Content for remaining slice
+            let (mut s2, _) = listener.accept().await.unwrap();
+            let n = s2.read(&mut buf).await.unwrap();
+            let req_txt = String::from_utf8_lossy(&buf[..n]);
+            assert!(
+                req_txt.to_ascii_lowercase().contains("range: bytes=4096-"),
+                "Expected Range resume header, got:\n{}",
+                req_txt
+            );
+            let rem = &payload_srv[4096..];
+            let hdr2 = format!(
+                "HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes 4096-{}/{}\r\nConnection: close\r\n\r\n",
+                rem.len(),
+                payload_srv.len() - 1,
+                payload_srv.len()
+            );
+            s2.write_all(hdr2.as_bytes()).await.unwrap();
+            s2.write_all(rem).await.unwrap();
+            s2.flush().await.unwrap();
+        });
+
+        let url = format!("http://{}/model.onnx", addr);
+        let bytes = ModelManager::download_url_resumable(&url, &dest, Some(&expected_sha))
+            .await
+            .unwrap();
+        assert_eq!(bytes, payload.len() as u64);
+        assert_eq!(std::fs::read(&dest).unwrap(), payload);
+        srv.await.unwrap();
+    });
+}
+
