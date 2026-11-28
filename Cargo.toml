@@ -63,7 +63,7 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 # AI Inference: ONNX Runtime, RapidOCR (PP-OCRv4/v5), CLIP/SigLIP Tokenizer
 ort = { version = "=2.0.0-rc.15", features = ["download-binaries", "ndarray", "tls-rustls"] }
 ndarray = "0.17"
-rapidocr-core = { version = "0.2.2", default-features = false, features = ["tokio"] }
+rapidocr-core = { path = "vendor/rapidocr-core", default-features = false, features = ["tokio"] }
 tokenizers = { version = "0.23", default-features = false, features = ["fancy-regex"] }
 
 [target.'cfg(windows)'.dependencies]

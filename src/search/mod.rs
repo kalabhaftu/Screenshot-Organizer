@@ -1,4 +1,5 @@
-// Search module - hybrid search combining FTS5, semantic, and filename matching
+//! Hybrid search subsystem.
+
 pub mod engine;
 
-pub use engine::SearchEngine;
+pub use engine::{CandidateScores, SearchEngine};

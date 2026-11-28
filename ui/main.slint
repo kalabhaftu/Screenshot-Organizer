@@ -1,17 +1,23 @@
-// Main Slint UI definition for Screenshot Organizer
+// Screenshot Organizer — AMOLED-First Native Desktop Interface
+// Strictly follows DESIGN.md palette, typography, vector iconography, and layout geometry.
+
 import { ScrollView } from "std-widgets.slint";
 
-// Data structures
+// ==================== Data Models ====================
+
 export struct GridItem {
     id: int,
     file-name: string,
     file-path: string,
     thumbnail-path: string,
+    thumbnail: image,
+    has-thumbnail: bool,
     width: int,
     height: int,
     format: string,
     date: string,
     has-ocr: bool,
+    has-embedding: bool,
     matched-text: string,
     score: int,
 }
@@ -19,133 +25,323 @@ export struct GridItem {
 export struct FolderItem {
     id: int,
     path: string,
+    name: string,
     file-count: int,
     is-active: bool,
 }
 
-// AMOLED Black Design System Tokens
-global Theme {
-    out property <color> bg-primary: #000000;
-    out property <color> bg-secondary: #070709;
-    out property <color> bg-surface: #0b0b0e;
-    out property <color> bg-card: #0e0e12;
-    out property <color> bg-hover: #17171d;
-    out property <color> bg-input: #0a0a0d;
-    out property <color> bg-overlay: #000000d9;
+export struct HighlightBox {
+    text: string,
+    x-norm: float,
+    y-norm: float,
+    w-norm: float,
+    h-norm: float,
+    confidence: int,
+    is-match: bool,
+}
 
+export struct FailedItem {
+    file-name: string,
+    reason: string,
+}
+
+export struct DuplicateFileItem {
+    id: int,
+    file-name: string,
+    file-path: string,
+    size-text: string,
+    dimensions: string,
+    thumbnail: image,
+    has-thumbnail: bool,
+}
+
+export struct DuplicateGroupItem {
+    group-id: int,
+    similarity-label: string,
+    is-exact: bool,
+    items: [DuplicateFileItem],
+}
+
+export struct ModelItem {
+    id: string,
+    name: string,
+    category: string,
+    description: string,
+    license-info: string,
+    size-label: string,
+    progress-pct: int,
+    is-installed: bool,
+    is-downloading: bool,
+    install-dir: string,
+    status-message: string,
+}
+
+// ==================== Theme Palette (DESIGN.md) ====================
+
+global Theme {
+    in-out property <bool> dark-mode: true;
+
+    out property <color> bg-primary: dark-mode ? #000000 : #f8fafc;
+    out property <color> bg-secondary: dark-mode ? #070709 : #ffffff;
+    out property <color> bg-surface: dark-mode ? #0b0b0e : #f1f5f9;
+    out property <color> bg-card: dark-mode ? #0e0e12 : #ffffff;
+    out property <color> bg-hover: dark-mode ? #17171d : #e2e8f0;
+    out property <color> bg-input: dark-mode ? #0a0a0d : #f1f5f9;
+    out property <color> bg-overlay: #000000d9;
     out property <color> accent: #3b82f6;
     out property <color> accent-hover: #60a5fa;
     out property <color> accent-subtle: #3b82f626;
-
-    out property <color> text-primary: #f4f4f5;
-    out property <color> text-secondary: #a1a1aa;
-    out property <color> text-muted: #63636e;
-
-    out property <color> border: #1c1c22;
-    out property <color> border-strong: #2c2c35;
-
+    out property <color> text-primary: dark-mode ? #f4f4f5 : #0f172a;
+    out property <color> text-secondary: dark-mode ? #a1a1aa : #475569;
+    out property <color> text-muted: dark-mode ? #63636e : #64748b;
+    out property <color> border: dark-mode ? #1c1c22 : #e2e8f0;
+    out property <color> border-strong: dark-mode ? #2c2c35 : #cbd5e1;
     out property <color> success: #22c55e;
     out property <color> warning: #f59e0b;
     out property <color> error-color: #ef4444;
 }
 
-// Monochrome vector icons (16x16 viewbox)
-component SearchIcon inherits Path {
-    in property <color> icon-color: Theme.text-muted;
-    width: 14px;
-    height: 14px;
-    viewbox-width: 16;
-    viewbox-height: 16;
-    stroke: icon-color;
-    stroke-width: 1.5px;
-    stroke-line-cap: round;
-    stroke-line-join: round;
-    commands: "M 6.5 2 A 4.5 4.5 0 1 0 6.5 11 A 4.5 4.5 0 1 0 6.5 2 M 10 10 L 14 14";
-}
+// ==================== Monochrome Vector Icons (16x16 viewbox) ====================
 
-component GridIcon inherits Path {
+component VectorIcon inherits Path {
     in property <color> icon-color: Theme.text-secondary;
-    width: 14px;
-    height: 14px;
+    in property <float> stroke-w: 1.5;
     viewbox-width: 16;
     viewbox-height: 16;
+    fill: transparent;
     stroke: icon-color;
-    stroke-width: 1.5px;
+    stroke-width: stroke-w * 1px;
     stroke-line-cap: round;
     stroke-line-join: round;
-    commands: "M 2 2 L 6.5 2 L 6.5 6.5 L 2 6.5 Z M 9.5 2 L 14 2 L 14 6.5 L 9.5 6.5 Z M 2 9.5 L 6.5 9.5 L 6.5 14 L 2 14 Z M 9.5 9.5 L 14 9.5 L 14 14 L 9.5 14 Z";
 }
 
-component FolderIcon inherits Path {
-    in property <color> icon-color: Theme.text-secondary;
-    width: 14px;
-    height: 14px;
-    viewbox-width: 16;
-    viewbox-height: 16;
-    stroke: icon-color;
-    stroke-width: 1.4px;
-    stroke-line-cap: round;
-    stroke-line-join: round;
-    commands: "M 1.5 3.5 L 6 3.5 L 7.5 5 L 14.5 5 L 14.5 13 L 1.5 13 Z";
+component SearchIcon inherits VectorIcon {
+    commands: "M 7 2.5 A 4.5 4.5 0 1 0 7 11.5 A 4.5 4.5 0 1 0 7 2.5 Z M 10.5 10.5 L 14 14";
 }
 
-component ImagePlaceholderIcon inherits Path {
-    in property <color> icon-color: Theme.text-muted;
-    width: 28px;
+component GridIcon inherits VectorIcon {
+    commands: "M 2 2 H 6.5 V 6.5 H 2 Z M 9.5 2 H 14 V 6.5 H 9.5 Z M 2 9.5 H 6.5 V 14 H 2 Z M 9.5 9.5 H 14 V 14 H 9.5 Z";
+}
+
+component FolderIcon inherits VectorIcon {
+    commands: "M 1.5 3.5 C 1.5 2.9 1.9 2.5 2.5 2.5 H 6 L 7.5 4.5 H 13.5 C 14.1 4.5 14.5 4.9 14.5 5.5 V 12.5 C 14.5 13.1 14.1 13.5 13.5 13.5 H 2.5 C 1.9 13.5 1.5 13.1 1.5 12.5 Z";
+}
+
+component ImagePlaceholderIcon inherits VectorIcon {
+    commands: "M 2 3 H 14 V 13 H 2 Z M 2 10.5 L 5.5 7 L 8.5 10 L 11 7.5 L 14 10.5 M 5 6 A 0.8 0.8 0 1 0 5 6.1";
+}
+
+component RefreshIcon inherits VectorIcon {
+    commands: "M 13.5 8 A 5.5 5.5 0 1 1 12 4.1 M 13.5 2.5 V 5.5 H 10.5";
+}
+
+component PlusIcon inherits VectorIcon {
+    commands: "M 8 3 V 13 M 3 8 H 13";
+}
+
+component CloseIcon inherits VectorIcon {
+    commands: "M 3.5 3.5 L 12.5 12.5 M 12.5 3.5 L 3.5 12.5";
+}
+
+component TrashIcon inherits VectorIcon {
+    commands: "M 2.5 4.5 H 13.5 M 6 4.5 V 2.5 H 10 V 4.5 M 4 4.5 L 4.5 13.5 H 11.5 L 12 4.5";
+}
+
+component CopyIcon inherits VectorIcon {
+    commands: "M 5.5 5.5 H 13.5 V 13.5 H 5.5 Z M 2.5 10.5 V 2.5 H 10.5";
+}
+
+component LayersIcon inherits VectorIcon {
+    commands: "M 8 2 L 14 5 L 8 8 L 2 5 Z M 2 8 L 8 11 L 14 8 M 2 11 L 8 14 L 14 11";
+}
+
+component CpuIcon inherits VectorIcon {
+    commands: "M 4.5 4.5 H 11.5 V 11.5 H 4.5 Z M 6 2 V 4.5 M 10 2 V 4.5 M 6 11.5 V 14 M 10 11.5 V 14 M 2 6 H 4.5 M 2 10 H 4.5 M 11.5 6 H 14 M 11.5 10 H 14";
+}
+
+component SlidersIcon inherits VectorIcon {
+    commands: "M 2.5 4.5 H 13.5 M 2.5 8 H 13.5 M 2.5 11.5 H 13.5 M 5.5 3 V 6 M 10.5 6.5 V 9.5 M 7 10 V 13";
+}
+
+component ActivityIcon inherits VectorIcon {
+    commands: "M 1.5 8 H 4.2 L 6 3.5 L 9.5 12.5 L 11.5 8 H 14.5";
+}
+
+component SunMoonIcon inherits VectorIcon {
+    commands: "M 8 2.5 V 4 M 8 12 V 13.5 M 2.5 8 H 4 M 12 8 H 13.5 M 5.5 8 A 2.5 2.5 0 1 0 10.5 8 A 2.5 2.5 0 1 0 5.5 8";
+}
+
+component ChevronLeftIcon inherits VectorIcon {
+    commands: "M 10 3 L 5 8 L 10 13";
+}
+
+component ChevronRightIcon inherits VectorIcon {
+    commands: "M 6 3 L 11 8 L 6 13";
+}
+
+// ==================== Reusable Controls ====================
+
+component NavTabButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> active;
+    callback clicked();
+
+    height: 30px;
+    background: active ? Theme.bg-hover : (ta.has-hover ? Theme.bg-card : transparent);
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: active ? Theme.border-strong : transparent;
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        alignment: center;
+
+        VerticalLayout {
+            alignment: center;
+            @children
+        }
+
+        Text {
+            text: root.label;
+            font-size: 12px;
+            font-weight: active ? 600 : 500;
+            color: active ? Theme.text-primary : Theme.text-secondary;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+        mouse-cursor: pointer;
+    }
+}
+
+component FilterPill inherits Rectangle {
+    in property <string> label;
+    in property <bool> active;
+    callback clicked();
+
+    height: 24px;
+    background: active ? Theme.accent-subtle : (ta.has-hover ? Theme.bg-hover : Theme.bg-card);
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: active ? Theme.accent : Theme.border;
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        alignment: center;
+
+        Text {
+            text: root.label;
+            font-size: 10px;
+            font-weight: active ? 600 : 500;
+            color: active ? Theme.accent-hover : Theme.text-secondary;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+        mouse-cursor: pointer;
+    }
+}
+
+component StyledInputBox inherits Rectangle {
+    in-out property <string> value;
+    in property <string> placeholder;
+    callback accepted();
+
     height: 28px;
-    viewbox-width: 16;
-    viewbox-height: 16;
-    stroke: icon-color;
-    stroke-width: 1.2px;
-    stroke-line-cap: round;
-    stroke-line-join: round;
-    commands: "M 2 3 L 14 3 L 14 13 L 2 13 Z M 2.5 11.5 L 6 8 L 8.5 10.5 L 11 8 L 13.5 10.5";
+    background: Theme.bg-input;
+    border-radius: 5px;
+    border-width: 1px;
+    border-color: inp.has-focus ? Theme.accent : Theme.border;
+
+    inp := TextInput {
+        x: 8px;
+        y: 0px;
+        width: parent.width - 16px;
+        height: parent.height;
+        text <=> root.value;
+        color: Theme.text-primary;
+        font-size: 11px;
+        vertical-alignment: center;
+        single-line: true;
+        selection-background-color: Theme.accent-subtle;
+        accepted => { root.accepted(); }
+    }
+
+    if root.value == "" : Text {
+        x: 8px;
+        y: 0px;
+        width: parent.width - 16px;
+        height: parent.height;
+        text: root.placeholder;
+        color: Theme.text-muted;
+        font-size: 11px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
 }
 
-component RefreshIcon inherits Path {
-    in property <color> icon-color: Theme.text-secondary;
-    width: 13px;
-    height: 13px;
-    viewbox-width: 16;
-    viewbox-height: 16;
-    stroke: icon-color;
-    stroke-width: 1.5px;
-    stroke-line-cap: round;
-    stroke-line-join: round;
-    commands: "M 13 8 A 5 5 0 1 1 11.5 4.5 M 13 2 L 13 5 L 10 5";
+component ActionButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary: false;
+    in property <bool> danger: false;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: 30px;
+    background: !enabled ? Theme.bg-surface
+        : primary ? (ta.has-hover ? Theme.accent-hover : Theme.accent)
+        : danger ? (ta.has-hover ? #dc2626 : #b91c1c)
+        : (ta.has-hover ? Theme.bg-hover : Theme.bg-card);
+    border-radius: 6px;
+    border-width: (primary || danger) ? 0px : 1px;
+    border-color: ta.has-hover ? Theme.border-strong : Theme.border;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 6px;
+        alignment: center;
+
+        VerticalLayout {
+            alignment: center;
+            @children
+        }
+
+        Text {
+            text: root.label;
+            font-size: 12px;
+            font-weight: 500;
+            color: !enabled ? Theme.text-muted : (primary || danger) ? #ffffff : Theme.text-primary;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+        mouse-cursor: root.enabled ? pointer : default;
+    }
 }
 
-component PlusIcon inherits Path {
-    in property <color> icon-color: #ffffff;
-    width: 13px;
-    height: 13px;
-    viewbox-width: 16;
-    viewbox-height: 16;
-    stroke: icon-color;
-    stroke-width: 1.8px;
-    stroke-line-cap: round;
-    commands: "M 8 3 L 8 13 M 3 8 L 13 8";
-}
+// ==================== Screenshot Thumbnail Card ====================
 
-component CloseIcon inherits Path {
-    in property <color> icon-color: Theme.text-secondary;
-    width: 12px;
-    height: 12px;
-    viewbox-width: 16;
-    viewbox-height: 16;
-    stroke: icon-color;
-    stroke-width: 1.6px;
-    stroke-line-cap: round;
-    commands: "M 4 4 L 12 12 M 12 4 L 4 12";
-}
-
-// Thumbnail card component
 component ScreenshotCard inherits Rectangle {
     in property <string> file-name;
-    in property <string> thumbnail-path;
+    in property <image> thumbnail;
+    in property <bool> has-thumbnail;
     in property <string> date;
+    in property <string> format;
     in property <string> matched-text;
     in property <bool> has-ocr;
+    in property <bool> has-embedding;
     in property <int> score;
     callback clicked();
 
@@ -158,55 +354,81 @@ component ScreenshotCard inherits Rectangle {
     clip: true;
 
     VerticalLayout {
-        padding: 0;
-        spacing: 0;
+        padding: 0px;
+        spacing: 0px;
 
-        // Thumbnail area
+        // Thumbnail well
         Rectangle {
             height: 154px;
             background: Theme.bg-surface;
             clip: true;
 
-            if thumbnail-path != "" : Image {
+            if has-thumbnail : Image {
                 width: 100%;
                 height: 100%;
-                source: @image-url("");
+                source: root.thumbnail;
                 image-fit: contain;
             }
 
-            if thumbnail-path == "" : ImagePlaceholderIcon {
+            if !has-thumbnail : ImagePlaceholderIcon {
+                width: 28px;
+                height: 28px;
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
                 icon-color: Theme.text-muted;
+                stroke-w: 1.3;
             }
 
-            // OCR badge
-            if has-ocr : Rectangle {
+            // Status badges top-right
+            HorizontalLayout {
                 x: parent.width - self.width - 6px;
                 y: 6px;
-                width: 32px;
-                height: 18px;
-                background: #000000b8;
-                border-radius: 4px;
-                border-width: 1px;
-                border-color: Theme.border-strong;
+                spacing: 4px;
 
-                Text {
-                    text: "OCR";
-                    font-size: 9px;
-                    font-weight: 600;
-                    letter-spacing: 0.5px;
-                    color: Theme.success;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
+                if has-ocr : Rectangle {
+                    width: 28px;
+                    height: 16px;
+                    background: Theme.bg-overlay;
+                    border-radius: 4px;
+                    border-width: 1px;
+                    border-color: Theme.border-strong;
+
+                    Text {
+                        text: "OCR";
+                        font-size: 9px;
+                        font-weight: 600;
+                        letter-spacing: 0.5px;
+                        color: Theme.success;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                if has-embedding : Rectangle {
+                    width: 20px;
+                    height: 16px;
+                    background: Theme.bg-overlay;
+                    border-radius: 4px;
+                    border-width: 1px;
+                    border-color: Theme.border-strong;
+
+                    Text {
+                        text: "AI";
+                        font-size: 9px;
+                        font-weight: 600;
+                        letter-spacing: 0.5px;
+                        color: Theme.accent-hover;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
                 }
             }
 
-            // Score badge (when searching)
+            // Score badge top-left when searching
             if score > 0 : Rectangle {
                 x: 6px;
                 y: 6px;
-                width: 38px;
+                width: 36px;
                 height: 18px;
                 background: Theme.accent;
                 border-radius: 4px;
@@ -222,26 +444,26 @@ component ScreenshotCard inherits Rectangle {
             }
         }
 
-        // Hairline separator between thumbnail and metadata
+        // 1px hairline separator
         Rectangle {
             height: 1px;
             background: Theme.border;
         }
 
-        // Info area
+        // Metadata footer
         Rectangle {
             vertical-stretch: 1;
             background: transparent;
 
             VerticalLayout {
-                padding-left: 10px;
-                padding-right: 10px;
-                padding-top: 8px;
-                padding-bottom: 8px;
-                spacing: 3px;
+                padding-left: 8px;
+                padding-right: 8px;
+                padding-top: 6px;
+                padding-bottom: 6px;
+                spacing: 2px;
 
                 Text {
-                    text: file-name;
+                    text: root.file-name;
                     font-size: 11px;
                     font-weight: 500;
                     color: Theme.text-primary;
@@ -249,15 +471,29 @@ component ScreenshotCard inherits Rectangle {
                     horizontal-alignment: left;
                 }
 
-                Text {
-                    text: date;
-                    font-size: 10px;
-                    color: Theme.text-muted;
-                    horizontal-alignment: left;
+                HorizontalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        text: root.date != "" ? root.date : "Unknown date";
+                        font-size: 10px;
+                        color: Theme.text-muted;
+                        horizontal-alignment: left;
+                    }
+
+                    Rectangle { horizontal-stretch: 1; }
+
+                    Text {
+                        text: root.format;
+                        font-size: 9px;
+                        font-weight: 600;
+                        color: Theme.text-muted;
+                        horizontal-alignment: right;
+                    }
                 }
 
-                if matched-text != "" : Text {
-                    text: matched-text;
+                if root.matched-text != "" : Text {
+                    text: root.matched-text;
                     font-size: 9px;
                     color: Theme.accent-hover;
                     overflow: elide;
@@ -273,27 +509,62 @@ component ScreenshotCard inherits Rectangle {
     }
 }
 
-// Main window
+// ==================== Main Window ====================
+
 export component MainWindow inherits Window {
     title: "Screenshot Organizer";
-    min-width: 900px;
-    min-height: 600px;
-    preferred-width: 1200px;
-    preferred-height: 800px;
+    min-width: 980px;
+    min-height: 640px;
+    preferred-width: 1320px;
+    preferred-height: 840px;
     background: Theme.bg-primary;
 
-    // Properties
+    // Navigation & Theme
+    in-out property <int> active-tab: 0; // 0=Library, 1=Indexing, 2=Duplicates, 3=Models, 4=Settings
+    in-out property <bool> dark-mode <=> Theme.dark-mode;
+
+    // Core Library Models & Counts
     in-out property <[GridItem]> screenshots;
     in-out property <[FolderItem]> folders;
     in-out property <int> total-screenshots: 0;
     in-out property <int> result-count: 0;
+    in-out property <int> total-matches: 0;
+    in-out property <string> search-latency-text: "";
+    in-out property <bool> can-load-more: false;
+
+    // Search & Filters
+    in-out property <string> search-text: "";
+    in-out property <bool> use-semantic: true;
+    in-out property <bool> use-fuzzy: true;
+    in-out property <bool> semantic-ready: false;
+    in-out property <int> selected-folder-id: -1;
+    in-out property <string> filter-format: "all";
+    in-out property <string> filter-dim-preset: "all";
+    in-out property <string> filter-status: "all";
+    in-out property <bool> filter-duplicates-only: false;
+    in-out property <string> filter-date-from: "";
+    in-out property <string> filter-date-to: "";
+    in-out property <string> sort-order: "relevance";
+
+    // Indexing Telemetry
+    in-out property <int> total-discovered: 0;
     in-out property <int> total-indexed: 0;
+    in-out property <int> completed-ocr: 0;
+    in-out property <int> pending-ocr: 0;
+    in-out property <int> completed-embedding: 0;
+    in-out property <int> pending-embedding: 0;
     in-out property <int> pending-count: 0;
     in-out property <int> failed-count: 0;
     in-out property <bool> is-indexing: false;
-    in-out property <string> search-text: "";
+    in-out property <bool> is-paused: false;
+    in-out property <string> indexing-stage: "Idle";
+    in-out property <string> current-indexing-file: "";
+    in-out property <string> indexing-rate-text: "";
+    in-out property <string> indexing-eta-text: "—";
+    in-out property <string> ocr-engine-label: "Windows Built-in OCR";
+    in-out property <[FailedItem]> failed-items;
 
-    // Preview properties
+    // Preview Modal State
     in-out property <bool> show-preview: false;
     in-out property <int> selected-id: -1;
     in-out property <string> selected-name: "";
@@ -302,23 +573,124 @@ export component MainWindow inherits Window {
     in-out property <string> selected-dimensions: "";
     in-out property <string> selected-size: "";
     in-out property <string> selected-ocr-text: "";
+    in-out property <string> selected-ocr-meta: "";
     in-out property <string> selected-date: "";
     in-out property <image> selected-image;
+    in-out property <float> preview-zoom: 1.0;
+    in-out property <bool> preview-fit: true;
+    in-out property <bool> show-ocr-boxes: true;
+    in-out property <int> selected-region-idx: -1;
+    in-out property <[HighlightBox]> highlight-boxes;
+    in-out property <string> copy-feedback: "";
 
-    // Callbacks
+    // Duplicates View
+    in-out property <[DuplicateGroupItem]> duplicate-groups;
+    in-out property <bool> confirm-delete-visible: false;
+    in-out property <int> pending-delete-id: -1;
+    in-out property <string> pending-delete-path: "";
+
+    // Models & Settings View
+    in-out property <[ModelItem]> local-models;
+    in-out property <string> settings-ocr-backend: "auto";
+    in-out property <bool> settings-ocr-enabled: true;
+    in-out property <bool> settings-emb-enabled: true;
+    in-out property <bool> settings-watcher-enabled: true;
+    in-out property <int> weight-exact-ocr: 45;
+    in-out property <int> weight-fts: 25;
+    in-out property <int> weight-fuzzy: 12;
+    in-out property <int> weight-semantic: 30;
+    in-out property <int> weight-filename: 15;
+    in-out property <string> settings-saved-toast: "";
+
+    // Callbacks (preserving original names + adding rich interactions)
     callback search-requested(string);
+    callback search-edited(string);
+    callback load-more-requested();
     callback add-folder-requested();
+    callback remove-folder-requested(int);
+    callback select-folder-requested(int);
     callback refresh-requested();
     callback screenshot-selected(int);
     callback open-file-requested(string);
     callback reveal-in-explorer(string);
+    callback copy-path-requested(string);
+    callback preview-step-requested(int); // -1 prev, +1 next
 
-    // Main layout
+    callback indexing-pause-toggled();
+    callback indexing-stop-requested();
+    callback indexing-run-ai-requested();
+    callback indexing-retry-failed-requested();
+    callback indexing-reindex-ocr-requested();
+
+    callback scan-duplicates-requested();
+    callback request-delete-duplicate(int, string);
+    callback confirm-delete-duplicate();
+
+    callback download-model-requested(string);
+    callback cancel-model-download-requested(string);
+    callback delete-model-requested(string);
+
+    callback save-settings-requested();
+    callback reset-settings-requested();
+    callback clear-filters-requested();
+    callback theme-toggled();
+
+    // Keyboard shortcuts at window level
+    forward-focus: root-focus;
+    root-focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (root.confirm-delete-visible) {
+                    root.confirm-delete-visible = false;
+                    return accept;
+                }
+                if (root.show-preview) {
+                    root.show-preview = false;
+                    return accept;
+                }
+            }
+            if (root.show-preview) {
+                if (event.text == Key.LeftArrow) {
+                    root.preview-step-requested(-1);
+                    return accept;
+                }
+                if (event.text == Key.RightArrow) {
+                    root.preview-step-requested(1);
+                    return accept;
+                }
+                if (event.text == "+" || event.text == "=") {
+                    root.preview-fit = false;
+                    root.preview-zoom = min(5.0, root.preview-zoom + 0.25);
+                    return accept;
+                }
+                if (event.text == "-") {
+                    root.preview-fit = false;
+                    root.preview-zoom = max(0.25, root.preview-zoom - 0.25);
+                    return accept;
+                }
+                if (event.text == "f" || event.text == "F") {
+                    root.preview-fit = true;
+                    root.preview-zoom = 1.0;
+                    return accept;
+                }
+            }
+            if (!root.show-preview && event.text == "/") {
+                search-input.focus();
+                return accept;
+            }
+            if (!root.show-preview && event.modifiers.control && (event.text == "f" || event.text == "F" || event.text == "k" || event.text == "K")) {
+                search-input.focus();
+                return accept;
+            }
+            reject
+        }
+    }
+
     VerticalLayout {
-        padding: 0;
-        spacing: 0;
+        padding: 0px;
+        spacing: 0px;
 
-        // Top bar
+        // ==================== Top Bar (52px) ====================
         Rectangle {
             height: 52px;
             background: Theme.bg-secondary;
@@ -328,13 +700,18 @@ export component MainWindow inherits Window {
                 padding-right: 16px;
                 spacing: 12px;
 
-                // App title
+                // Brand title + icon
                 HorizontalLayout {
                     spacing: 8px;
 
-                    GridIcon {
-                        icon-color: Theme.accent;
-                        y: (parent.height - self.height) / 2;
+                    VerticalLayout {
+                        alignment: center;
+                        GridIcon {
+                            width: 14px;
+                            height: 14px;
+                            icon-color: Theme.accent;
+                            stroke-w: 1.6;
+                        }
                     }
 
                     Text {
@@ -347,226 +724,295 @@ export component MainWindow inherits Window {
                     }
                 }
 
-                // Spacer
+                // Navigation Tabs
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: 4px;
+
+                        NavTabButton {
+                            label: "Library";
+                            active: root.active-tab == 0;
+                            clicked => { root.active-tab = 0; }
+                            GridIcon { width: 13px; height: 13px; icon-color: root.active-tab == 0 ? Theme.text-primary : Theme.text-secondary; }
+                        }
+                        NavTabButton {
+                            label: root.is-indexing ? "Indexing…" : "Indexing";
+                            active: root.active-tab == 1;
+                            clicked => { root.active-tab = 1; }
+                            ActivityIcon { width: 13px; height: 13px; icon-color: root.is-indexing ? Theme.warning : (root.active-tab == 1 ? Theme.text-primary : Theme.text-secondary); }
+                        }
+                        NavTabButton {
+                            label: "Duplicates";
+                            active: root.active-tab == 2;
+                            clicked => {
+                                root.active-tab = 2;
+                                root.scan-duplicates-requested();
+                            }
+                            LayersIcon { width: 13px; height: 13px; icon-color: root.active-tab == 2 ? Theme.text-primary : Theme.text-secondary; }
+                        }
+                        NavTabButton {
+                            label: "Models";
+                            active: root.active-tab == 3;
+                            clicked => { root.active-tab = 3; }
+                            CpuIcon { width: 13px; height: 13px; icon-color: root.active-tab == 3 ? Theme.text-primary : Theme.text-secondary; }
+                        }
+                        NavTabButton {
+                            label: "Settings";
+                            active: root.active-tab == 4;
+                            clicked => { root.active-tab = 4; }
+                            SlidersIcon { width: 13px; height: 13px; icon-color: root.active-tab == 4 ? Theme.text-primary : Theme.text-secondary; }
+                        }
+                    }
+                }
+
                 Rectangle { horizontal-stretch: 1; }
 
-                // Custom AMOLED Search Bar (replaces native Windows LineEdit)
-                Rectangle {
-                    width: 460px;
-                    height: 34px;
-                    y: (parent.height - self.height) / 2;
-                    background: Theme.bg-input;
-                    border-radius: 6px;
-                    border-width: 1px;
-                    border-color: search-input.has-focus ? Theme.accent : (search-area.has-hover ? Theme.border-strong : Theme.border);
+                // Custom Search Bar (460px x 34px)
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 460px;
+                        height: 34px;
+                        background: Theme.bg-input;
+                        border-radius: 6px;
+                        border-width: 1px;
+                        border-color: search-input.has-focus ? Theme.accent : (search-hover.has-hover ? Theme.border-strong : Theme.border);
 
-                    search-area := TouchArea {
-                        clicked => { search-input.focus(); }
-                        mouse-cursor: text;
-                    }
-
-                    HorizontalLayout {
-                        padding-left: 10px;
-                        padding-right: 8px;
-                        spacing: 8px;
-
-                        SearchIcon {
-                            icon-color: search-input.has-focus ? Theme.accent : Theme.text-muted;
-                            y: (parent.height - self.height) / 2;
+                        search-hover := TouchArea {
+                            clicked => { search-input.focus(); }
+                            mouse-cursor: text;
                         }
 
-                        Rectangle {
-                            horizontal-stretch: 1;
-                            height: 100%;
-                            clip: true;
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 8px;
+                            spacing: 8px;
 
-                            if root.search-text == "" : Text {
-                                width: 100%;
-                                height: 100%;
-                                text: "Search text, visual concepts, or filenames...";
-                                font-size: 12px;
-                                color: Theme.text-muted;
-                                vertical-alignment: center;
-                                overflow: elide;
-                            }
-
-                            search-input := TextInput {
-                                width: 100%;
-                                height: 100%;
-                                font-size: 12px;
-                                color: Theme.text-primary;
-                                vertical-alignment: center;
-                                selection-background-color: Theme.accent-subtle;
-                                selection-foreground-color: Theme.text-primary;
-                                text <=> root.search-text;
-                                accepted => {
-                                    root.search-requested(root.search-text);
+                            VerticalLayout {
+                                alignment: center;
+                                SearchIcon {
+                                    width: 14px;
+                                    height: 14px;
+                                    icon-color: search-input.has-focus ? Theme.accent : Theme.text-muted;
+                                    stroke-w: 1.6;
                                 }
                             }
-                        }
 
-                        if root.search-text != "" : Rectangle {
-                            width: 22px;
-                            height: 22px;
-                            y: (parent.height - self.height) / 2;
-                            border-radius: 4px;
-                            background: clear-touch.has-hover ? Theme.bg-hover : transparent;
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                height: 100%;
+                                clip: true;
 
-                            CloseIcon {
-                                x: (parent.width - self.width) / 2;
-                                y: (parent.height - self.height) / 2;
-                                width: 10px;
-                                height: 10px;
-                                icon-color: clear-touch.has-hover ? Theme.text-primary : Theme.text-muted;
+                                search-input := TextInput {
+                                    width: 100%;
+                                    height: 100%;
+                                    text <=> root.search-text;
+                                    color: Theme.text-primary;
+                                    font-size: 12px;
+                                    vertical-alignment: center;
+                                    single-line: true;
+                                    selection-background-color: Theme.accent-subtle;
+                                    edited => {
+                                        root.active-tab = 0;
+                                        root.search-edited(self.text);
+                                    }
+                                    accepted => {
+                                        root.active-tab = 0;
+                                        root.search-requested(root.search-text);
+                                    }
+                                }
+
+                                if root.search-text == "" : Text {
+                                    width: 100%;
+                                    height: 100%;
+                                    text: "Search OCR text, @usernames, visual concepts, filenames…  ( / )";
+                                    font-size: 12px;
+                                    color: Theme.text-muted;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
                             }
 
-                            clear-touch := TouchArea {
-                                clicked => {
-                                    root.search-text = "";
-                                    root.search-requested("");
+                            if root.search-text != "" : VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: 20px;
+                                    height: 20px;
+                                    border-radius: 4px;
+                                    background: clear-ta.has-hover ? Theme.bg-hover : transparent;
+
+                                    CloseIcon {
+                                        width: 10px;
+                                        height: 10px;
+                                        x: 5px;
+                                        y: 5px;
+                                        icon-color: Theme.text-secondary;
+                                        stroke-w: 1.8;
+                                    }
+
+                                    clear-ta := TouchArea {
+                                        clicked => {
+                                            root.search-text = "";
+                                            root.search-requested("");
+                                        }
+                                        mouse-cursor: pointer;
+                                    }
                                 }
-                                mouse-cursor: pointer;
                             }
                         }
                     }
                 }
 
-                // Spacer
-                Rectangle { horizontal-stretch: 1; }
+                // Theme Toggle
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 30px;
+                        height: 30px;
+                        border-radius: 6px;
+                        background: theme-ta.has-hover ? Theme.bg-hover : Theme.bg-card;
+                        border-width: 1px;
+                        border-color: Theme.border;
 
-                // Status readout
-                HorizontalLayout {
-                    spacing: 10px;
+                        SunMoonIcon {
+                            width: 14px;
+                            height: 14px;
+                            x: 8px;
+                            y: 8px;
+                            icon-color: Theme.text-secondary;
+                        }
 
-                    if root.is-indexing : Text {
-                        text: "Indexing";
-                        font-size: 11px;
-                        font-weight: 500;
-                        color: Theme.accent;
-                        vertical-alignment: center;
-                    }
-
-                    Text {
-                        text: total-screenshots + " items";
-                        font-size: 12px;
-                        color: Theme.text-secondary;
-                        vertical-alignment: center;
+                        theme-ta := TouchArea {
+                            clicked => { root.theme-toggled(); }
+                            mouse-cursor: pointer;
+                        }
                     }
                 }
             }
         }
 
-        // Top bar hairline divider
+        // Top hairline divider
         Rectangle {
             height: 1px;
             background: Theme.border;
         }
 
-        // Content area
+        // ==================== Main Body ====================
         HorizontalLayout {
-            padding: 0;
-            spacing: 0;
+            vertical-stretch: 1;
+            padding: 0px;
+            spacing: 0px;
 
-            // Left sidebar
+            // Left Sidebar (224px)
             Rectangle {
                 width: 224px;
                 background: Theme.bg-secondary;
 
-                VerticalLayout {
-                    padding: 12px;
-                    spacing: 8px;
+                ScrollView {
+                    width: 100%;
+                    height: 100%;
 
-                    // Library section
-                    Text {
-                        text: "LIBRARY";
-                        font-size: 10px;
-                        font-weight: 600;
-                        color: Theme.text-muted;
-                        letter-spacing: 1.2px;
-                    }
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        alignment: start;
 
-                    // All Screenshots nav button
-                    Rectangle {
-                        height: 32px;
-                        background: all-touch.has-hover ? Theme.bg-hover : Theme.bg-card;
-                        border-radius: 6px;
-                        border-width: 1px;
-                        border-color: Theme.border;
+                        // LIBRARY SECTION
+                        Text {
+                            text: "LIBRARY";
+                            font-size: 10px;
+                            font-weight: 600;
+                            color: Theme.text-muted;
+                            letter-spacing: 1.2px;
+                        }
 
+                        Rectangle {
+                            height: 32px;
+                            background: root.selected-folder-id == -1 ? Theme.bg-hover : (all-ta.has-hover ? Theme.bg-card : transparent);
+                            border-radius: 6px;
+                            border-width: 1px;
+                            border-color: root.selected-folder-id == -1 ? Theme.border-strong : transparent;
+
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                spacing: 8px;
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    GridIcon {
+                                        width: 13px;
+                                        height: 13px;
+                                        icon-color: root.selected-folder-id == -1 ? Theme.accent : Theme.text-secondary;
+                                    }
+                                }
+
+                                Text {
+                                    text: "All Screenshots";
+                                    font-size: 12px;
+                                    font-weight: 500;
+                                    color: Theme.text-primary;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                }
+
+                                Text {
+                                    text: root.total-screenshots;
+                                    font-size: 11px;
+                                    color: Theme.text-secondary;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            all-ta := TouchArea {
+                                clicked => {
+                                    root.active-tab = 0;
+                                    root.select-folder-requested(-1);
+                                }
+                                mouse-cursor: pointer;
+                            }
+                        }
+
+                        // FOLDERS SECTION
                         HorizontalLayout {
-                            padding-left: 10px;
-                            padding-right: 10px;
-                            spacing: 8px;
-
-                            GridIcon {
-                                width: 13px;
-                                height: 13px;
-                                icon-color: Theme.accent;
-                                y: (parent.height - self.height) / 2;
-                            }
-
                             Text {
-                                text: "All Screenshots";
-                                font-size: 12px;
-                                font-weight: 500;
-                                color: Theme.text-primary;
-                                vertical-alignment: center;
-                                horizontal-stretch: 1;
-                            }
-
-                            Text {
-                                text: total-screenshots;
-                                font-size: 11px;
-                                color: Theme.text-secondary;
+                                text: "FOLDERS";
+                                font-size: 10px;
+                                font-weight: 600;
+                                color: Theme.text-muted;
+                                letter-spacing: 1.2px;
                                 vertical-alignment: center;
                             }
+                            Rectangle { horizontal-stretch: 1; }
                         }
-
-                        all-touch := TouchArea {
-                            clicked => {
-                                root.search-text = "";
-                                root.search-requested("");
-                            }
-                            mouse-cursor: pointer;
-                        }
-                    }
-
-                    // Folders list
-                    Text {
-                        text: "FOLDERS";
-                        font-size: 10px;
-                        font-weight: 600;
-                        color: Theme.text-muted;
-                        letter-spacing: 1.2px;
-                    }
-
-                    ScrollView {
-                        vertical-stretch: 1;
 
                         VerticalLayout {
                             spacing: 4px;
 
                             for folder in root.folders : Rectangle {
-                                height: 28px;
-                                background: folder-touch.has-hover ? Theme.bg-hover : Theme.bg-card;
+                                height: 30px;
+                                background: root.selected-folder-id == folder.id ? Theme.bg-hover : (f-ta.has-hover ? Theme.bg-card : transparent);
                                 border-radius: 5px;
                                 border-width: 1px;
-                                border-color: folder-touch.has-hover ? Theme.border-strong : transparent;
+                                border-color: root.selected-folder-id == folder.id ? Theme.border-strong : Theme.border;
 
                                 HorizontalLayout {
                                     padding-left: 8px;
-                                    padding-right: 8px;
-                                    spacing: 7px;
+                                    padding-right: 6px;
+                                    spacing: 6px;
 
-                                    FolderIcon {
-                                        width: 13px;
-                                        height: 13px;
-                                        icon-color: Theme.text-secondary;
-                                        y: (parent.height - self.height) / 2;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        FolderIcon {
+                                            width: 13px;
+                                            height: 13px;
+                                            icon-color: root.selected-folder-id == folder.id ? Theme.accent : Theme.text-secondary;
+                                        }
                                     }
 
                                     Text {
-                                        text: folder.path;
+                                        text: folder.name;
                                         font-size: 11px;
                                         color: Theme.text-primary;
                                         overflow: elide;
@@ -580,198 +1026,910 @@ export component MainWindow inherits Window {
                                         color: Theme.text-muted;
                                         vertical-alignment: center;
                                     }
+
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Rectangle {
+                                            width: 18px;
+                                            height: 18px;
+                                            border-radius: 4px;
+                                            background: rm-ta.has-hover ? Theme.bg-hover : transparent;
+
+                                            CloseIcon {
+                                                width: 9px;
+                                                height: 9px;
+                                                x: 4.5px;
+                                                y: 4.5px;
+                                                icon-color: rm-ta.has-hover ? Theme.error-color : Theme.text-muted;
+                                            }
+
+                                            rm-ta := TouchArea {
+                                                clicked => { root.remove-folder-requested(folder.id); }
+                                                mouse-cursor: pointer;
+                                            }
+                                        }
+                                    }
                                 }
 
-                                folder-touch := TouchArea {
+                                f-ta := TouchArea {
+                                    x: 0px;
+                                    width: parent.width - 24px;
+                                    height: parent.height;
+                                    clicked => {
+                                        root.active-tab = 0;
+                                        root.select-folder-requested(folder.id);
+                                    }
                                     mouse-cursor: pointer;
                                 }
                             }
                         }
-                    }
 
-                    // Add folder button
-                    Rectangle {
-                        height: 32px;
-                        background: add-touch.has-hover ? Theme.accent-hover : Theme.accent;
-                        border-radius: 6px;
+                        // + Add Folder button
+                        Rectangle {
+                            height: 32px;
+                            background: add-ta.has-hover ? Theme.accent-hover : Theme.accent;
+                            border-radius: 6px;
 
-                        HorizontalLayout {
-                            alignment: center;
-                            spacing: 6px;
+                            HorizontalLayout {
+                                spacing: 6px;
+                                alignment: center;
 
-                            PlusIcon {
-                                y: (parent.height - self.height) / 2;
+                                VerticalLayout {
+                                    alignment: center;
+                                    PlusIcon {
+                                        width: 12px;
+                                        height: 12px;
+                                        icon-color: #ffffff;
+                                        stroke-w: 1.8;
+                                    }
+                                }
+
+                                Text {
+                                    text: "Add Folder";
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                    color: #ffffff;
+                                    vertical-alignment: center;
+                                }
                             }
 
+                            add-ta := TouchArea {
+                                clicked => { root.add-folder-requested(); }
+                                mouse-cursor: pointer;
+                            }
+                        }
+
+                        Rectangle { height: 1px; background: Theme.border; }
+
+                        // FILTERS SECTION
+                        HorizontalLayout {
                             Text {
-                                text: "Add Folder";
-                                font-size: 12px;
+                                text: "FILTERS";
+                                font-size: 10px;
                                 font-weight: 600;
-                                color: #ffffff;
+                                color: Theme.text-muted;
+                                letter-spacing: 1.2px;
                                 vertical-alignment: center;
                             }
-                        }
-
-                        add-touch := TouchArea {
-                            clicked => { root.add-folder-requested(); }
-                            mouse-cursor: pointer;
-                        }
-                    }
-
-                    // Indexing status section
-                    Rectangle {
-                        height: 1px;
-                        background: Theme.border;
-                    }
-
-                    Text {
-                        text: "INDEXING";
-                        font-size: 10px;
-                        font-weight: 600;
-                        color: Theme.text-muted;
-                        letter-spacing: 1.2px;
-                    }
-
-                    VerticalLayout {
-                        spacing: 4px;
-
-                        HorizontalLayout {
-                            Text {
-                                text: "Indexed";
-                                font-size: 11px;
-                                color: Theme.text-secondary;
-                            }
                             Rectangle { horizontal-stretch: 1; }
-                            Text {
-                                text: total-indexed;
-                                font-size: 11px;
-                                font-weight: 500;
-                                color: Theme.success;
+                            Rectangle {
+                                height: 18px;
+                                background: clr-flt-ta.has-hover ? Theme.bg-hover : transparent;
+                                border-radius: 4px;
+                                HorizontalLayout {
+                                    padding-left: 4px;
+                                    padding-right: 4px;
+                                    Text {
+                                        text: "Reset";
+                                        font-size: 10px;
+                                        color: Theme.accent-hover;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                clr-flt-ta := TouchArea {
+                                    clicked => { root.clear-filters-requested(); }
+                                    mouse-cursor: pointer;
+                                }
                             }
                         }
 
+                        Text { text: "Format"; font-size: 10px; color: Theme.text-secondary; }
                         HorizontalLayout {
-                            Text {
-                                text: "Pending";
-                                font-size: 11px;
-                                color: Theme.text-secondary;
-                            }
-                            Rectangle { horizontal-stretch: 1; }
-                            Text {
-                                text: pending-count;
-                                font-size: 11px;
-                                font-weight: 500;
-                                color: Theme.warning;
-                            }
+                            spacing: 4px;
+                            FilterPill { label: "All"; active: root.filter-format == "all"; clicked => { root.filter-format = "all"; root.search-requested(root.search-text); } }
+                            FilterPill { label: "PNG"; active: root.filter-format == "png"; clicked => { root.filter-format = "png"; root.search-requested(root.search-text); } }
+                            FilterPill { label: "JPG"; active: root.filter-format == "jpg"; clicked => { root.filter-format = "jpg"; root.search-requested(root.search-text); } }
+                            FilterPill { label: "WEBP"; active: root.filter-format == "webp"; clicked => { root.filter-format = "webp"; root.search-requested(root.search-text); } }
                         }
-
                         HorizontalLayout {
-                            Text {
-                                text: "Failed";
-                                font-size: 11px;
-                                color: Theme.text-secondary;
-                            }
-                            Rectangle { horizontal-stretch: 1; }
-                            Text {
-                                text: failed-count;
-                                font-size: 11px;
-                                font-weight: 500;
-                                color: Theme.error-color;
-                            }
+                            spacing: 4px;
+                            FilterPill { label: "BMP"; active: root.filter-format == "bmp"; clicked => { root.filter-format = "bmp"; root.search-requested(root.search-text); } }
+                            FilterPill { label: "TIFF"; active: root.filter-format == "tiff"; clicked => { root.filter-format = "tiff"; root.search-requested(root.search-text); } }
                         }
-                    }
 
-                    // Refresh button
-                    Rectangle {
-                        height: 30px;
-                        background: refresh-touch.has-hover ? Theme.bg-hover : Theme.bg-card;
-                        border-radius: 6px;
-                        border-width: 1px;
-                        border-color: refresh-touch.has-hover ? Theme.border-strong : Theme.border;
-
+                        Text { text: "Resolution"; font-size: 10px; color: Theme.text-secondary; }
                         HorizontalLayout {
-                            alignment: center;
-                            spacing: 6px;
+                            spacing: 4px;
+                            FilterPill { label: "All"; active: root.filter-dim-preset == "all"; clicked => { root.filter-dim-preset = "all"; root.search-requested(root.search-text); } }
+                            FilterPill { label: "HD+"; active: root.filter-dim-preset == "hd"; clicked => { root.filter-dim-preset = "hd"; root.search-requested(root.search-text); } }
+                            FilterPill { label: "FHD+"; active: root.filter-dim-preset == "fhd"; clicked => { root.filter-dim-preset = "fhd"; root.search-requested(root.search-text); } }
+                            FilterPill { label: "4K"; active: root.filter-dim-preset == "4k"; clicked => { root.filter-dim-preset = "4k"; root.search-requested(root.search-text); } }
+                        }
 
-                            RefreshIcon {
-                                icon-color: Theme.text-primary;
-                                y: (parent.height - self.height) / 2;
-                            }
-
-                            Text {
-                                text: "Refresh Index";
-                                font-size: 12px;
-                                font-weight: 500;
-                                color: Theme.text-primary;
-                                vertical-alignment: center;
+                        Text { text: "Status & Duplicates"; font-size: 10px; color: Theme.text-secondary; }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            FilterPill { label: "All"; active: root.filter-status == "all"; clicked => { root.filter-status = "all"; root.search-requested(root.search-text); } }
+                            FilterPill { label: "Indexed"; active: root.filter-status == "completed"; clicked => { root.filter-status = "completed"; root.search-requested(root.search-text); } }
+                            FilterPill { label: "Failed"; active: root.filter-status == "failed"; clicked => { root.filter-status = "failed"; root.search-requested(root.search-text); } }
+                        }
+                        FilterPill {
+                            label: root.filter-duplicates-only ? "Duplicates Only: On" : "Duplicates Only: Off";
+                            active: root.filter-duplicates-only;
+                            clicked => {
+                                root.filter-duplicates-only = !root.filter-duplicates-only;
+                                root.search-requested(root.search-text);
                             }
                         }
 
-                        refresh-touch := TouchArea {
-                            clicked => { root.refresh-requested(); }
-                            mouse-cursor: pointer;
+                        Text { text: "Date Range (YYYY-MM-DD)"; font-size: 10px; color: Theme.text-secondary; }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            StyledInputBox {
+                                horizontal-stretch: 1;
+                                value <=> root.filter-date-from;
+                                placeholder: "From";
+                                accepted => { root.search-requested(root.search-text); }
+                            }
+                            StyledInputBox {
+                                horizontal-stretch: 1;
+                                value <=> root.filter-date-to;
+                                placeholder: "To";
+                                accepted => { root.search-requested(root.search-text); }
+                            }
+                        }
+
+                        Text { text: "Sort By"; font-size: 10px; color: Theme.text-secondary; }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            FilterPill { label: "Rel"; active: root.sort-order == "relevance"; clicked => { root.sort-order = "relevance"; root.search-requested(root.search-text); } }
+                            FilterPill { label: "New"; active: root.sort-order == "newest"; clicked => { root.sort-order = "newest"; root.search-requested(root.search-text); } }
+                            FilterPill { label: "Old"; active: root.sort-order == "oldest"; clicked => { root.sort-order = "oldest"; root.search-requested(root.search-text); } }
+                            FilterPill { label: "Name"; active: root.sort-order == "filename"; clicked => { root.sort-order = "filename"; root.search-requested(root.search-text); } }
+                        }
+
+                        Rectangle { height: 1px; background: Theme.border; }
+
+                        // INDEXING SUMMARY
+                        Text {
+                            text: "INDEXING";
+                            font-size: 10px;
+                            font-weight: 600;
+                            color: Theme.text-muted;
+                            letter-spacing: 1.2px;
+                        }
+
+                        VerticalLayout {
+                            spacing: 4px;
+                            HorizontalLayout {
+                                Text { text: "Indexed:"; font-size: 11px; color: Theme.text-secondary; }
+                                Rectangle { horizontal-stretch: 1; }
+                                Text { text: root.total-indexed; font-size: 11px; font-weight: 600; color: Theme.success; }
+                            }
+                            HorizontalLayout {
+                                Text { text: "Pending:"; font-size: 11px; color: Theme.text-secondary; }
+                                Rectangle { horizontal-stretch: 1; }
+                                Text { text: root.pending-count; font-size: 11px; font-weight: 600; color: Theme.warning; }
+                            }
+                            HorizontalLayout {
+                                Text { text: "Failed:"; font-size: 11px; color: Theme.text-secondary; }
+                                Rectangle { horizontal-stretch: 1; }
+                                Text { text: root.failed-count; font-size: 11px; font-weight: 600; color: Theme.error-color; }
+                            }
+                        }
+
+                        // Refresh Index Button
+                        Rectangle {
+                            height: 30px;
+                            background: ref-ta.has-hover ? Theme.bg-hover : Theme.bg-card;
+                            border-radius: 6px;
+                            border-width: 1px;
+                            border-color: ref-ta.has-hover ? Theme.border-strong : Theme.border;
+
+                            HorizontalLayout {
+                                spacing: 6px;
+                                alignment: center;
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    RefreshIcon {
+                                        width: 12px;
+                                        height: 12px;
+                                        icon-color: Theme.text-primary;
+                                    }
+                                }
+
+                                Text {
+                                    text: root.is-indexing ? "Scanning…" : "Rescan Index";
+                                    font-size: 12px;
+                                    font-weight: 500;
+                                    color: Theme.text-primary;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            ref-ta := TouchArea {
+                                clicked => { root.refresh-requested(); }
+                                mouse-cursor: pointer;
+                            }
                         }
                     }
                 }
             }
 
-            // Sidebar hairline divider
+            // Sidebar vertical hairline
             Rectangle {
                 width: 1px;
                 background: Theme.border;
             }
 
-            // Main content - screenshot grid
+            // ==================== Right Content Area ====================
             Rectangle {
                 horizontal-stretch: 1;
                 background: Theme.bg-primary;
 
-                VerticalLayout {
+                // TAB 0: LIBRARY / SEARCH GRID
+                if root.active-tab == 0 : VerticalLayout {
                     padding: 16px;
                     spacing: 12px;
 
-                    // Results header
+                    // Results Header Bar
                     HorizontalLayout {
-                        spacing: 8px;
+                        spacing: 10px;
 
                         Text {
                             text: root.search-text != "" ?
                                 "Results for \"" + root.search-text + "\"" :
                                 "All Screenshots";
-                            font-size: 14px;
+                            font-size: 15px;
                             font-weight: 600;
                             color: Theme.text-primary;
                             vertical-alignment: center;
                         }
 
+                        if root.search-latency-text != "" : VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                height: 20px;
+                                background: Theme.bg-card;
+                                border-radius: 4px;
+                                border-width: 1px;
+                                border-color: Theme.border;
+                                HorizontalLayout {
+                                    padding-left: 6px;
+                                    padding-right: 6px;
+                                    Text {
+                                        text: root.search-latency-text;
+                                        font-size: 10px;
+                                        color: Theme.text-secondary;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+
                         Rectangle { horizontal-stretch: 1; }
 
+                        VerticalLayout {
+                            alignment: center;
+                            FilterPill {
+                                label: root.semantic-ready
+                                    ? (root.use-semantic ? "Visual AI: On" : "Visual AI: Off")
+                                    : "Visual AI: Model Not Installed";
+                                active: root.use-semantic && root.semantic-ready;
+                                clicked => {
+                                    if (root.semantic-ready) {
+                                        root.use-semantic = !root.use-semantic;
+                                        root.search-requested(root.search-text);
+                                    } else {
+                                        root.active-tab = 3;
+                                    }
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            FilterPill {
+                                label: root.use-fuzzy ? "Typo Tolerance: On" : "Typo Tolerance: Off";
+                                active: root.use-fuzzy;
+                                clicked => {
+                                    root.use-fuzzy = !root.use-fuzzy;
+                                    root.search-requested(root.search-text);
+                                }
+                            }
+                        }
+
                         Text {
-                            text: result-count + " results";
-                            font-size: 12px;
+                            text: root.result-count + (root.total-matches > root.result-count ? " of " + root.total-matches : "") + " results";
+                            font-size: 11px;
                             color: Theme.text-muted;
                             vertical-alignment: center;
                         }
                     }
 
-                    // Screenshot grid
-                    ScrollView {
+                    // Empty state
+                    if root.screenshots.length == 0 : Rectangle {
                         vertical-stretch: 1;
+                        background: Theme.bg-surface;
+                        border-radius: 8px;
+                        border-width: 1px;
+                        border-color: Theme.border;
 
-                        Flickable {
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 12px;
+                            padding: 32px;
+
+                            ImagePlaceholderIcon {
+                                width: 36px;
+                                height: 36px;
+                                x: (parent.width - self.width) / 2;
+                                icon-color: Theme.text-muted;
+                                stroke-w: 1.2;
+                            }
+
+                            Text {
+                                text: root.total-screenshots == 0
+                                    ? "No screenshot folders indexed yet"
+                                    : "No screenshots match your search or filters";
+                                font-size: 15px;
+                                font-weight: 600;
+                                color: Theme.text-primary;
+                                horizontal-alignment: center;
+                            }
+
+                            Text {
+                                text: root.total-screenshots == 0
+                                    ? "Click Add Folder in the sidebar to index your screenshots locally without modifying any original files."
+                                    : "Try clearing filters, enabling typo tolerance, or installing the local CLIP model for visual search.";
+                                font-size: 12px;
+                                color: Theme.text-secondary;
+                                horizontal-alignment: center;
+                                wrap: word-wrap;
+                            }
+
+                            if root.total-screenshots == 0 : HorizontalLayout {
+                                alignment: center;
+                                ActionButton {
+                                    label: "Add Screenshot Folder";
+                                    primary: true;
+                                    clicked => { root.add-folder-requested(); }
+                                }
+                            }
+                        }
+                    }
+
+                    // Responsive Multi-Column Grid
+                    if root.screenshots.length > 0 : grid-scroll := Flickable {
+                        vertical-stretch: 1;
+                        property <length> card-w: 200px;
+                        property <length> card-h: 216px;
+                        property <length> gap: 12px;
+                        property <int> columns: max(1, floor((self.width + self.gap) / (self.card-w + self.gap)));
+                        property <int> rows: ceil(root.screenshots.length / max(1, self.columns));
+                        content-width: self.width;
+                        content-height: self.rows * (self.card-h + self.gap) + 56px;
+
+                        for item[idx] in root.screenshots : ScreenshotCard {
+                            x: mod(idx, grid-scroll.columns) * (grid-scroll.card-w + grid-scroll.gap);
+                            y: floor(idx / grid-scroll.columns) * (grid-scroll.card-h + grid-scroll.gap);
+                            file-name: item.file-name;
+                            thumbnail: item.thumbnail;
+                            has-thumbnail: item.has-thumbnail;
+                            date: item.date;
+                            format: item.format;
+                            matched-text: item.matched-text;
+                            has-ocr: item.has-ocr;
+                            has-embedding: item.has-embedding;
+                            score: item.score;
+                            clicked => { root.screenshot-selected(item.id); }
+                        }
+
+                        if root.can-load-more : ActionButton {
+                            x: (grid-scroll.width - self.width) / 2;
+                            y: grid-scroll.rows * (grid-scroll.card-h + grid-scroll.gap) + 8px;
+                            label: "Load More Screenshots (" + root.result-count + " / " + root.total-matches + ")";
+                            clicked => { root.load-more-requested(); }
+                        }
+                    }
+                }
+
+                // TAB 1: DEDICATED INDEXING DASHBOARD
+                if root.active-tab == 1 : ScrollView {
+                    width: 100%;
+                    height: 100%;
+
+                    VerticalLayout {
+                        padding: 24px;
+                        spacing: 16px;
+                        alignment: start;
+
+                        HorizontalLayout {
+                            spacing: 12px;
                             VerticalLayout {
-                                spacing: 12px;
+                                spacing: 2px;
+                                Text { text: "Background Indexing & Pipeline Status"; font-size: 18px; font-weight: 600; color: Theme.text-primary; }
+                                Text { text: "Active OCR Engine: " + root.ocr-engine-label + " • Originals are never moved or altered."; font-size: 12px; color: Theme.text-secondary; }
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                            VerticalLayout {
+                                alignment: center;
+                                ActionButton {
+                                    label: root.is-paused ? "Resume" : "Pause";
+                                    enabled: root.is-indexing;
+                                    clicked => { root.indexing-pause-toggled(); }
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                ActionButton {
+                                    label: "Stop";
+                                    enabled: root.is-indexing;
+                                    clicked => { root.indexing-stop-requested(); }
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                ActionButton {
+                                    label: "Process Pending OCR & AI";
+                                    primary: true;
+                                    clicked => { root.indexing-run-ai-requested(); }
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                ActionButton {
+                                    label: "Re-run OCR All";
+                                    enabled: !root.is-indexing && root.total-indexed > 0;
+                                    clicked => { root.indexing-reindex-ocr-requested(); }
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                ActionButton {
+                                    label: "Retry Failed";
+                                    enabled: root.failed-count > 0;
+                                    clicked => { root.indexing-retry-failed-requested(); }
+                                }
+                            }
+                        }
 
-                                for item in root.screenshots : ScreenshotCard {
-                                    file-name: item.file-name;
-                                    thumbnail-path: item.thumbnail-path;
-                                    date: item.date;
-                                    matched-text: item.matched-text;
-                                    has-ocr: item.has-ocr;
-                                    score: item.score;
-                                    clicked => {
-                                        root.screenshot-selected(item.id);
+                        // Metrics row
+                        HorizontalLayout {
+                            spacing: 12px;
+
+                            for metric in [
+                                { label: "DISCOVERED", val: root.total-discovered, accent: Theme.text-primary },
+                                { label: "INDEXED", val: root.total-indexed, accent: Theme.text-primary },
+                                { label: "OCR DONE", val: root.completed-ocr, accent: Theme.success },
+                                { label: "OCR PENDING", val: root.pending-ocr, accent: Theme.warning },
+                                { label: "AI EMBEDDED", val: root.completed-embedding, accent: Theme.accent-hover },
+                                { label: "FAILED", val: root.failed-count, accent: Theme.error-color },
+                            ] : Rectangle {
+                                horizontal-stretch: 1;
+                                height: 76px;
+                                background: Theme.bg-card;
+                                border-radius: 8px;
+                                border-width: 1px;
+                                border-color: Theme.border;
+
+                                VerticalLayout {
+                                    padding: 12px;
+                                    spacing: 6px;
+                                    Text { text: metric.label; font-size: 10px; font-weight: 600; letter-spacing: 1.0px; color: Theme.text-muted; }
+                                    Text { text: metric.val; font-size: 22px; font-weight: 600; color: metric.accent; }
+                                }
+                            }
+                        }
+
+                        // Progress card
+                        Rectangle {
+                            background: Theme.bg-card;
+                            border-radius: 8px;
+                            border-width: 1px;
+                            border-color: Theme.border;
+
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 10px;
+
+                                HorizontalLayout {
+                                    Text { text: "Current Activity: " + root.indexing-stage; font-size: 13px; font-weight: 600; color: Theme.text-primary; }
+                                    Rectangle { horizontal-stretch: 1; }
+                                    if root.indexing-rate-text != "" : Text { text: root.indexing-rate-text + " • ETA " + root.indexing-eta-text; font-size: 12px; color: Theme.text-secondary; }
+                                }
+
+                                if root.current-indexing-file != "" : Text {
+                                    text: "Processing: " + root.current-indexing-file;
+                                    font-size: 11px;
+                                    color: Theme.accent-hover;
+                                    overflow: elide;
+                                }
+
+                                // OCR progress bar
+                                Text { text: "OCR Extraction Progress (" + root.completed-ocr + " / " + max(1, root.total-indexed) + ")"; font-size: 11px; color: Theme.text-secondary; }
+                                Rectangle {
+                                    height: 8px;
+                                    background: Theme.bg-surface;
+                                    border-radius: 4px;
+                                    Rectangle {
+                                        x: 0px;
+                                        y: 0px;
+                                        height: 8px;
+                                        width: parent.width * (root.total-indexed > 0 ? (root.completed-ocr / root.total-indexed) : 0.0);
+                                        background: Theme.success;
+                                        border-radius: 4px;
                                     }
+                                }
+
+                                // Embedding progress bar
+                                Text { text: "Visual Embedding Progress (" + root.completed-embedding + " / " + max(1, root.total-indexed) + ")"; font-size: 11px; color: Theme.text-secondary; }
+                                Rectangle {
+                                    height: 8px;
+                                    background: Theme.bg-surface;
+                                    border-radius: 4px;
+                                    Rectangle {
+                                        x: 0px;
+                                        y: 0px;
+                                        height: 8px;
+                                        width: parent.width * (root.total-indexed > 0 ? (root.completed-embedding / root.total-indexed) : 0.0);
+                                        background: Theme.accent;
+                                        border-radius: 4px;
+                                    }
+                                }
+                            }
+                        }
+
+                        // Failed files log
+                        Rectangle {
+                            background: Theme.bg-card;
+                            border-radius: 8px;
+                            border-width: 1px;
+                            border-color: Theme.border;
+
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 8px;
+
+                                Text { text: "RECENT ERRORS"; font-size: 10px; font-weight: 600; letter-spacing: 1.2px; color: Theme.text-muted; }
+                                if root.failed-items.length == 0 : Text { text: "No processing failures recorded."; font-size: 12px; color: Theme.text-secondary; }
+                                for err in root.failed-items : HorizontalLayout {
+                                    spacing: 12px;
+                                    Text { text: err.file-name; font-size: 11px; font-weight: 500; color: Theme.text-primary; width: 240px; overflow: elide; }
+                                    Text { text: err.reason; font-size: 11px; color: Theme.error-color; horizontal-stretch: 1; wrap: word-wrap; }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // TAB 2: DUPLICATE INSPECTOR
+                if root.active-tab == 2 : ScrollView {
+                    width: 100%;
+                    height: 100%;
+
+                    VerticalLayout {
+                        padding: 24px;
+                        spacing: 16px;
+                        alignment: start;
+
+                        HorizontalLayout {
+                            spacing: 12px;
+                            VerticalLayout {
+                                spacing: 2px;
+                                Text { text: "Duplicate & Near-Identical Screenshots"; font-size: 18px; font-weight: 600; color: Theme.text-primary; }
+                                Text { text: "Identified via SHA-256 content hash and 256-bit perceptual gradient hash. Nothing is ever deleted automatically."; font-size: 12px; color: Theme.text-secondary; }
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                            VerticalLayout {
+                                alignment: center;
+                                ActionButton {
+                                    label: "Refresh Duplicates";
+                                    primary: true;
+                                    clicked => { root.scan-duplicates-requested(); }
+                                }
+                            }
+                        }
+
+                        if root.duplicate-groups.length == 0 : Rectangle {
+                            height: 120px;
+                            background: Theme.bg-card;
+                            border-radius: 8px;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            Text {
+                                text: "No duplicate or near-identical screenshot groups detected.";
+                                font-size: 13px;
+                                color: Theme.text-secondary;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        for grp in root.duplicate-groups : Rectangle {
+                            background: Theme.bg-card;
+                            border-radius: 8px;
+                            border-width: 1px;
+                            border-color: Theme.border;
+
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 10px;
+
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Text {
+                                        text: "Group #" + grp.group-id + " — " + grp.similarity-label;
+                                        font-size: 13px;
+                                        font-weight: 600;
+                                        color: grp.is-exact ? Theme.warning : Theme.accent-hover;
+                                    }
+                                    Rectangle { horizontal-stretch: 1; }
+                                    Text { text: grp.items.length + " files"; font-size: 11px; color: Theme.text-muted; }
+                                }
+
+                                for df in grp.items : Rectangle {
+                                    background: Theme.bg-surface;
+                                    border-radius: 6px;
+                                    border-width: 1px;
+                                    border-color: Theme.border;
+                                    height: 68px;
+
+                                    HorizontalLayout {
+                                        padding: 8px;
+                                        spacing: 12px;
+
+                                        Rectangle {
+                                            width: 52px;
+                                            height: 52px;
+                                            background: Theme.bg-primary;
+                                            border-radius: 4px;
+                                            clip: true;
+                                            if df.has-thumbnail : Image { width: 100%; height: 100%; source: df.thumbnail; image-fit: contain; }
+                                        }
+
+                                        VerticalLayout {
+                                            horizontal-stretch: 1;
+                                            spacing: 3px;
+                                            alignment: center;
+                                            Text { text: df.file-name + "  (" + df.dimensions + ", " + df.size-text + ")"; font-size: 12px; font-weight: 500; color: Theme.text-primary; overflow: elide; }
+                                            Text { text: df.file-path; font-size: 10px; color: Theme.text-secondary; overflow: elide; }
+                                        }
+
+                                        ActionButton {
+                                            label: "Inspect";
+                                            clicked => { root.screenshot-selected(df.id); }
+                                        }
+                                        ActionButton {
+                                            label: "Reveal";
+                                            clicked => { root.reveal-in-explorer(df.file-path); }
+                                        }
+                                        ActionButton {
+                                            label: "Delete…";
+                                            danger: true;
+                                            clicked => { root.request-delete-duplicate(df.id, df.file-path); }
+
+                                            TrashIcon { width: 12px; height: 12px; icon-color: #ffffff; }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // TAB 3: LOCAL MODELS & PRIVACY
+                if root.active-tab == 3 : ScrollView {
+                    width: 100%;
+                    height: 100%;
+
+                    VerticalLayout {
+                        padding: 24px;
+                        spacing: 16px;
+                        alignment: start;
+
+                        Text { text: "Local AI Models & Offline Privacy"; font-size: 18px; font-weight: 600; color: Theme.text-primary; }
+
+                        Rectangle {
+                            background: Theme.bg-card;
+                            border-radius: 8px;
+                            border-width: 1px;
+                            border-color: Theme.border-strong;
+
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 4px;
+                                Text { text: "100% Local & Private Execution"; font-size: 13px; font-weight: 600; color: Theme.success; }
+                                Text {
+                                    text: "Screenshots and OCR text never leave your computer. No cloud APIs, accounts, or telemetry are used. Models below are downloaded only when you explicitly click Download, and run 100% offline afterward.";
+                                    font-size: 12px;
+                                    color: Theme.text-secondary;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+
+                        for m in root.local-models : Rectangle {
+                            background: Theme.bg-card;
+                            border-radius: 8px;
+                            border-width: 1px;
+                            border-color: Theme.border;
+
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 8px;
+
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        spacing: 3px;
+                                        HorizontalLayout {
+                                            spacing: 8px;
+                                            Text { text: m.name; font-size: 14px; font-weight: 600; color: Theme.text-primary; }
+                                            Rectangle {
+                                                height: 18px;
+                                                background: Theme.bg-surface;
+                                                border-radius: 4px;
+                                                border-width: 1px;
+                                                border-color: Theme.border;
+                                                HorizontalLayout {
+                                                    padding-left: 6px; padding-right: 6px;
+                                                    Text { text: m.category + " • " + m.size-label; font-size: 10px; color: Theme.accent-hover; vertical-alignment: center; }
+                                                }
+                                            }
+                                        }
+                                        Text { text: m.description; font-size: 12px; color: Theme.text-secondary; wrap: word-wrap; }
+                                        Text { text: "License: " + m.license-info + "  |  Path: " + m.install-dir; font-size: 10px; color: Theme.text-muted; overflow: elide; }
+                                    }
+
+                                    if !m.is-installed && !m.is-downloading : ActionButton {
+                                        label: "Download (" + m.size-label + ")";
+                                        primary: true;
+                                        clicked => { root.download-model-requested(m.id); }
+                                    }
+                                    if m.is-downloading : ActionButton {
+                                        label: "Cancel (" + m.progress-pct + "%)";
+                                        clicked => { root.cancel-model-download-requested(m.id); }
+                                    }
+                                    if m.is-installed && !m.is-downloading : ActionButton {
+                                        label: "Delete Model";
+                                        danger: true;
+                                        clicked => { root.delete-model-requested(m.id); }
+                                    }
+                                }
+
+                                if m.is-downloading : Rectangle {
+                                    height: 6px;
+                                    background: Theme.bg-surface;
+                                    border-radius: 3px;
+                                    Rectangle {
+                                        x: 0px; y: 0px; height: 6px;
+                                        width: parent.width * (m.progress-pct / 100.0);
+                                        background: Theme.accent;
+                                        border-radius: 3px;
+                                    }
+                                }
+
+                                Text {
+                                    text: m.status-message;
+                                    font-size: 11px;
+                                    color: m.is-installed ? Theme.success : (m.is-downloading ? Theme.accent-hover : Theme.text-muted);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // TAB 4: SETTINGS & RANKING WEIGHTS
+                if root.active-tab == 4 : ScrollView {
+                    width: 100%;
+                    height: 100%;
+
+                    VerticalLayout {
+                        padding: 24px;
+                        spacing: 16px;
+                        alignment: start;
+
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Text { text: "Engine & Hybrid Ranking Settings"; font-size: 18px; font-weight: 600; color: Theme.text-primary; vertical-alignment: center; }
+                            Rectangle { horizontal-stretch: 1; }
+                            if root.settings-saved-toast != "" : Text { text: root.settings-saved-toast; font-size: 12px; color: Theme.success; vertical-alignment: center; }
+                            ActionButton { horizontal-stretch: 0; label: "Reset Defaults"; clicked => { root.reset-settings-requested(); } }
+                            ActionButton { horizontal-stretch: 0; label: "Save Settings"; primary: true; clicked => { root.save-settings-requested(); } }
+                        }
+
+                        // OCR & Pipeline Settings
+                        Rectangle {
+                            background: Theme.bg-card;
+                            border-radius: 8px;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 10px;
+                                Text { text: "OCR & BACKGROUND PIPELINE"; font-size: 10px; font-weight: 600; letter-spacing: 1.2px; color: Theme.text-muted; }
+
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Text { text: "OCR Engine:"; font-size: 12px; color: Theme.text-primary; vertical-alignment: center; width: 160px; }
+                                    FilterPill { label: "Auto (Prefer RapidOCR)"; active: root.settings-ocr-backend == "auto"; clicked => { root.settings-ocr-backend = "auto"; } }
+                                    FilterPill { label: "RapidOCR (ONNX)"; active: root.settings-ocr-backend == "rapidocr"; clicked => { root.settings-ocr-backend = "rapidocr"; } }
+                                    FilterPill { label: "Windows Built-in OCR"; active: root.settings-ocr-backend == "windows_ocr"; clicked => { root.settings-ocr-backend = "windows_ocr"; } }
+                                }
+
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    FilterPill { label: root.settings-ocr-enabled ? "OCR Indexing: Enabled" : "OCR Indexing: Disabled"; active: root.settings-ocr-enabled; clicked => { root.settings-ocr-enabled = !root.settings-ocr-enabled; } }
+                                    FilterPill { label: root.settings-emb-enabled ? "Visual AI Embeddings: Enabled" : "Visual AI Embeddings: Disabled"; active: root.settings-emb-enabled; clicked => { root.settings-emb-enabled = !root.settings-emb-enabled; } }
+                                    FilterPill { label: root.settings-watcher-enabled ? "Live File Watcher: Enabled" : "Live File Watcher: Disabled"; active: root.settings-watcher-enabled; clicked => { root.settings-watcher-enabled = !root.settings-watcher-enabled; } }
+                                }
+                            }
+                        }
+
+                        // Modular Ranking Weights
+                        Rectangle {
+                            background: Theme.bg-card;
+                            border-radius: 8px;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 10px;
+                                Text { text: "HYBRID SEARCH RANKING WEIGHTS (%)"; font-size: 10px; font-weight: 600; letter-spacing: 1.2px; color: Theme.text-muted; }
+                                Text { text: "Exact OCR matches retain priority over purely visual matches; tune relative signal weights below."; font-size: 11px; color: Theme.text-secondary; }
+
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    Text { text: "Exact OCR Match:"; font-size: 12px; color: Theme.text-primary; width: 160px; vertical-alignment: center; }
+                                    ActionButton { width: 32px; height: 26px; label: "-"; clicked => { root.weight-exact-ocr = max(0, root.weight-exact-ocr - 5); } }
+                                    Text { text: root.weight-exact-ocr + "%"; font-size: 12px; font-weight: 600; color: Theme.accent-hover; width: 48px; horizontal-alignment: center; vertical-alignment: center; }
+                                    ActionButton { width: 32px; height: 26px; label: "+"; clicked => { root.weight-exact-ocr = min(100, root.weight-exact-ocr + 5); } }
+                                    Rectangle { horizontal-stretch: 1; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    Text { text: "FTS5 Full-Text BM25:"; font-size: 12px; color: Theme.text-primary; width: 160px; vertical-alignment: center; }
+                                    ActionButton { width: 32px; height: 26px; label: "-"; clicked => { root.weight-fts = max(0, root.weight-fts - 5); } }
+                                    Text { text: root.weight-fts + "%"; font-size: 12px; font-weight: 600; color: Theme.accent-hover; width: 48px; horizontal-alignment: center; vertical-alignment: center; }
+                                    ActionButton { width: 32px; height: 26px; label: "+"; clicked => { root.weight-fts = min(100, root.weight-fts + 5); } }
+                                    Rectangle { horizontal-stretch: 1; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    Text { text: "Fuzzy Typo Tolerance:"; font-size: 12px; color: Theme.text-primary; width: 160px; vertical-alignment: center; }
+                                    ActionButton { width: 32px; height: 26px; label: "-"; clicked => { root.weight-fuzzy = max(0, root.weight-fuzzy - 2); } }
+                                    Text { text: root.weight-fuzzy + "%"; font-size: 12px; font-weight: 600; color: Theme.accent-hover; width: 48px; horizontal-alignment: center; vertical-alignment: center; }
+                                    ActionButton { width: 32px; height: 26px; label: "+"; clicked => { root.weight-fuzzy = min(100, root.weight-fuzzy + 2); } }
+                                    Rectangle { horizontal-stretch: 1; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    Text { text: "Visual CLIP Similarity:"; font-size: 12px; color: Theme.text-primary; width: 160px; vertical-alignment: center; }
+                                    ActionButton { width: 32px; height: 26px; label: "-"; clicked => { root.weight-semantic = max(0, root.weight-semantic - 5); } }
+                                    Text { text: root.weight-semantic + "%"; font-size: 12px; font-weight: 600; color: Theme.accent-hover; width: 48px; horizontal-alignment: center; vertical-alignment: center; }
+                                    ActionButton { width: 32px; height: 26px; label: "+"; clicked => { root.weight-semantic = min(100, root.weight-semantic + 5); } }
+                                    Rectangle { horizontal-stretch: 1; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    Text { text: "Filename Match:"; font-size: 12px; color: Theme.text-primary; width: 160px; vertical-alignment: center; }
+                                    ActionButton { width: 32px; height: 26px; label: "-"; clicked => { root.weight-filename = max(0, root.weight-filename - 5); } }
+                                    Text { text: root.weight-filename + "%"; font-size: 12px; font-weight: 600; color: Theme.accent-hover; width: 48px; horizontal-alignment: center; vertical-alignment: center; }
+                                    ActionButton { width: 32px; height: 26px; label: "+"; clicked => { root.weight-filename = min(100, root.weight-filename + 5); } }
+                                    Rectangle { horizontal-stretch: 1; }
                                 }
                             }
                         }
@@ -781,181 +1939,297 @@ export component MainWindow inherits Window {
         }
     }
 
-    // Preview overlay
-    if show-preview : Rectangle {
+    // ==================== Full-Resolution Preview Modal (90% x 94%) ====================
+    if root.show-preview : Rectangle {
         width: 100%;
         height: 100%;
         background: Theme.bg-overlay;
 
-        // Click outside to close
         TouchArea {
             clicked => { root.show-preview = false; }
         }
 
-        // Preview panel
         Rectangle {
-            x: parent.width * 5%;
-            y: parent.height * 3%;
-            width: parent.width * 90%;
-            height: parent.height * 94%;
+            x: parent.width * 0.05;
+            y: parent.height * 0.03;
+            width: parent.width * 0.90;
+            height: parent.height * 0.94;
             background: Theme.bg-secondary;
             border-radius: 10px;
             border-width: 1px;
             border-color: Theme.border-strong;
             clip: true;
 
-            // Block click-through
             TouchArea {}
 
             HorizontalLayout {
-                padding: 0;
-                spacing: 0;
+                padding: 0px;
+                spacing: 0px;
 
-                // Image viewer area
+                // Left: Image Stage with Zoom, Fit-to-Screen, and OCR Bounding Box Highlights
                 Rectangle {
-                    horizontal-stretch: 2;
+                    horizontal-stretch: 1;
                     background: Theme.bg-primary;
                     clip: true;
 
-                    Image {
-                        width: parent.width - 24px;
-                        height: parent.height - 24px;
-                        source: root.selected-image;
-                        image-fit: contain;
+                    VerticalLayout {
+                        padding: 0px;
+                        spacing: 0px;
+
+                        // Image toolbar
+                        Rectangle {
+                            height: 40px;
+                            background: Theme.bg-secondary;
+
+                            HorizontalLayout {
+                                padding-left: 12px;
+                                padding-right: 12px;
+                                spacing: 8px;
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: 26px; height: 26px; border-radius: 5px;
+                                        background: prev-ta.has-hover ? Theme.bg-hover : Theme.bg-card;
+                                        border-width: 1px; border-color: Theme.border;
+                                        ChevronLeftIcon { width: 12px; height: 12px; x: 7px; y: 7px; icon-color: Theme.text-primary; }
+                                        prev-ta := TouchArea { clicked => { root.preview-step-requested(-1); } mouse-cursor: pointer; }
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: 26px; height: 26px; border-radius: 5px;
+                                        background: next-ta.has-hover ? Theme.bg-hover : Theme.bg-card;
+                                        border-width: 1px; border-color: Theme.border;
+                                        ChevronRightIcon { width: 12px; height: 12px; x: 7px; y: 7px; icon-color: Theme.text-primary; }
+                                        next-ta := TouchArea { clicked => { root.preview-step-requested(1); } mouse-cursor: pointer; }
+                                    }
+                                }
+
+                                Rectangle { horizontal-stretch: 1; }
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    FilterPill {
+                                        label: "Fit";
+                                        active: root.preview-fit;
+                                        clicked => { root.preview-fit = true; root.preview-zoom = 1.0; }
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    FilterPill {
+                                        label: "100%";
+                                        active: !root.preview-fit && root.preview-zoom == 1.0;
+                                        clicked => { root.preview-fit = false; root.preview-zoom = 1.0; }
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    FilterPill {
+                                        label: "-";
+                                        active: false;
+                                        clicked => { root.preview-fit = false; root.preview-zoom = max(0.25, root.preview-zoom - 0.25); }
+                                    }
+                                }
+                                Text {
+                                    text: root.preview-fit ? "Fit" : round(root.preview-zoom * 100) + "%";
+                                    font-size: 11px;
+                                    color: Theme.text-secondary;
+                                    width: 42px;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    FilterPill {
+                                        label: "+";
+                                        active: false;
+                                        clicked => { root.preview-fit = false; root.preview-zoom = min(5.0, root.preview-zoom + 0.25); }
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    FilterPill {
+                                        label: root.show-ocr-boxes ? "OCR Boxes: On" : "OCR Boxes: Off";
+                                        active: root.show-ocr-boxes;
+                                        clicked => { root.show-ocr-boxes = !root.show-ocr-boxes; }
+                                    }
+                                }
+                            }
+                        }
+
+                        Rectangle { height: 1px; background: Theme.border; }
+
+                        // Stage
+                        stage := Rectangle {
+                            vertical-stretch: 1;
+                            background: Theme.bg-primary;
+                            clip: true;
+
+                            // Fit mode with accurate aspect ratio box for normalized OCR overlays
+                            if root.preview-fit : Rectangle {
+                                property <float> img-w: max(1.0, root.selected-image.width);
+                                property <float> img-h: max(1.0, root.selected-image.height);
+                                property <float> avail-w: max(1.0, (stage.width - 24px) / 1px);
+                                property <float> avail-h: max(1.0, (stage.height - 24px) / 1px);
+                                property <float> fit-scale: min(self.avail-w / self.img-w, self.avail-h / self.img-h);
+                                width: self.img-w * self.fit-scale * 1px;
+                                height: self.img-h * self.fit-scale * 1px;
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+
+                                Image {
+                                    width: 100%;
+                                    height: 100%;
+                                    source: root.selected-image;
+                                    image-fit: fill;
+                                }
+
+                                if root.show-ocr-boxes : Rectangle {
+                                    width: 100%;
+                                    height: 100%;
+                                    for box[bidx] in root.highlight-boxes : Rectangle {
+                                        x: box.x-norm * parent.width;
+                                        y: box.y-norm * parent.height;
+                                        width: max(4px, box.w-norm * parent.width);
+                                        height: max(4px, box.h-norm * parent.height);
+                                        background: bidx == root.selected-region-idx ? #f59e0b55 : (box.is-match ? #3b82f644 : #22c55e18);
+                                        border-width: (bidx == root.selected-region-idx || box.is-match) ? 2px : 1px;
+                                        border-color: bidx == root.selected-region-idx ? Theme.warning : (box.is-match ? Theme.accent-hover : #22c55e66);
+                                        border-radius: 2px;
+                                    }
+                                }
+                            }
+
+                            // Zoomed pan mode
+                            if !root.preview-fit : Flickable {
+                                width: 100%;
+                                height: 100%;
+                                property <length> zoomed-w: max(1.0, root.selected-image.width) * root.preview-zoom * 1px;
+                                property <length> zoomed-h: max(1.0, root.selected-image.height) * root.preview-zoom * 1px;
+                                content-width: max(self.width, self.zoomed-w + 24px);
+                                content-height: max(self.height, self.zoomed-h + 24px);
+
+                                Rectangle {
+                                    width: parent.zoomed-w;
+                                    height: parent.zoomed-h;
+                                    x: max(12px, (parent.width - self.width) / 2);
+                                    y: max(12px, (parent.height - self.height) / 2);
+
+                                    Image {
+                                        width: 100%;
+                                        height: 100%;
+                                        source: root.selected-image;
+                                        image-fit: fill;
+                                    }
+
+                                    if root.show-ocr-boxes : Rectangle {
+                                        width: 100%;
+                                        height: 100%;
+                                        for box[bidx] in root.highlight-boxes : Rectangle {
+                                            x: box.x-norm * parent.width;
+                                            y: box.y-norm * parent.height;
+                                            width: max(4px, box.w-norm * parent.width);
+                                            height: max(4px, box.h-norm * parent.height);
+                                            background: bidx == root.selected-region-idx ? #f59e0b55 : (box.is-match ? #3b82f644 : #22c55e18);
+                                            border-width: (bidx == root.selected-region-idx || box.is-match) ? 2px : 1px;
+                                            border-color: bidx == root.selected-region-idx ? Theme.warning : (box.is-match ? Theme.accent-hover : #22c55e66);
+                                            border-radius: 2px;
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
-                // Hairline divider
-                Rectangle {
-                    width: 1px;
-                    background: Theme.border;
-                }
+                // Vertical divider
+                Rectangle { width: 1px; background: Theme.border; }
 
-                // Details sidebar
+                // Right: Details Sidebar (308px)
                 Rectangle {
                     width: 308px;
                     background: Theme.bg-secondary;
 
                     VerticalLayout {
-                        padding: 20px;
-                        spacing: 12px;
+                        padding: 16px;
+                        spacing: 10px;
 
-                        // Close button
                         HorizontalLayout {
+                            Text {
+                                text: "INSPECTOR";
+                                font-size: 10px;
+                                font-weight: 600;
+                                letter-spacing: 1.2px;
+                                color: Theme.text-muted;
+                                vertical-alignment: center;
+                            }
                             Rectangle { horizontal-stretch: 1; }
                             Rectangle {
                                 width: 28px;
                                 height: 28px;
-                                background: close-touch.has-hover ? Theme.bg-hover : Theme.bg-card;
+                                background: close-p-ta.has-hover ? Theme.bg-hover : Theme.bg-card;
                                 border-radius: 6px;
                                 border-width: 1px;
                                 border-color: Theme.border;
 
                                 CloseIcon {
-                                    x: (parent.width - self.width) / 2;
-                                    y: (parent.height - self.height) / 2;
-                                    icon-color: close-touch.has-hover ? Theme.text-primary : Theme.text-secondary;
+                                    width: 11px;
+                                    height: 11px;
+                                    x: 8.5px;
+                                    y: 8.5px;
+                                    icon-color: Theme.text-primary;
                                 }
 
-                                close-touch := TouchArea {
+                                close-p-ta := TouchArea {
                                     clicked => { root.show-preview = false; }
                                     mouse-cursor: pointer;
                                 }
                             }
                         }
 
-                        // File name
                         Text {
                             text: root.selected-name;
-                            font-size: 15px;
+                            font-size: 14px;
                             font-weight: 600;
                             color: Theme.text-primary;
                             wrap: word-wrap;
                         }
 
-                        Rectangle {
-                            height: 1px;
-                            background: Theme.border;
-                        }
+                        Rectangle { height: 1px; background: Theme.border; }
 
-                        // Metadata
-                        Text {
-                            text: "DETAILS";
-                            font-size: 10px;
-                            font-weight: 600;
-                            color: Theme.text-muted;
-                            letter-spacing: 1.2px;
-                        }
+                        Text { text: "DETAILS"; font-size: 10px; font-weight: 600; color: Theme.text-muted; letter-spacing: 1.2px; }
 
-                        // Format
                         HorizontalLayout {
-                            Text {
-                                text: "Format";
-                                font-size: 12px;
-                                color: Theme.text-secondary;
-                            }
+                            Text { text: "Format:"; font-size: 12px; color: Theme.text-secondary; }
                             Rectangle { horizontal-stretch: 1; }
-                            Text {
-                                text: root.selected-format;
-                                font-size: 12px;
-                                color: Theme.text-primary;
-                            }
+                            Text { text: root.selected-format; font-size: 12px; color: Theme.text-primary; }
                         }
-
-                        // Dimensions
                         HorizontalLayout {
-                            Text {
-                                text: "Dimensions";
-                                font-size: 12px;
-                                color: Theme.text-secondary;
-                            }
+                            Text { text: "Dimensions:"; font-size: 12px; color: Theme.text-secondary; }
                             Rectangle { horizontal-stretch: 1; }
-                            Text {
-                                text: root.selected-dimensions;
-                                font-size: 12px;
-                                color: Theme.text-primary;
-                            }
+                            Text { text: root.selected-dimensions; font-size: 12px; color: Theme.text-primary; }
                         }
-
-                        // File size
                         HorizontalLayout {
-                            Text {
-                                text: "File size";
-                                font-size: 12px;
-                                color: Theme.text-secondary;
-                            }
+                            Text { text: "File size:"; font-size: 12px; color: Theme.text-secondary; }
                             Rectangle { horizontal-stretch: 1; }
-                            Text {
-                                text: root.selected-size;
-                                font-size: 12px;
-                                color: Theme.text-primary;
-                            }
+                            Text { text: root.selected-size; font-size: 12px; color: Theme.text-primary; }
                         }
-
-                        // Date
                         HorizontalLayout {
-                            Text {
-                                text: "Date";
-                                font-size: 12px;
-                                color: Theme.text-secondary;
-                            }
+                            Text { text: "Date:"; font-size: 12px; color: Theme.text-secondary; }
                             Rectangle { horizontal-stretch: 1; }
-                            Text {
-                                text: root.selected-date;
-                                font-size: 12px;
-                                color: Theme.text-primary;
-                            }
+                            Text { text: root.selected-date; font-size: 12px; color: Theme.text-primary; }
+                        }
+                        if root.selected-ocr-meta != "" : HorizontalLayout {
+                            Text { text: "OCR Engine:"; font-size: 12px; color: Theme.text-secondary; }
+                            Rectangle { horizontal-stretch: 1; }
+                            Text { text: root.selected-ocr-meta; font-size: 11px; color: Theme.success; }
                         }
 
-                        // Path
-                        Text {
-                            text: "LOCATION";
-                            font-size: 10px;
-                            font-weight: 600;
-                            color: Theme.text-muted;
-                            letter-spacing: 1.2px;
-                        }
-
+                        Text { text: "LOCATION"; font-size: 10px; font-weight: 600; color: Theme.text-muted; letter-spacing: 1.2px; }
                         Text {
                             text: root.selected-path;
                             font-size: 11px;
@@ -963,89 +2237,132 @@ export component MainWindow inherits Window {
                             wrap: word-wrap;
                         }
 
-                        // Action buttons
+                        // Action Buttons
                         HorizontalLayout {
-                            spacing: 8px;
-
-                            Rectangle {
+                            spacing: 6px;
+                            ActionButton {
                                 horizontal-stretch: 1;
-                                height: 32px;
-                                background: open-touch.has-hover ? Theme.accent-hover : Theme.accent;
-                                border-radius: 6px;
+                                label: root.copy-feedback != "" ? root.copy-feedback : "Copy Path";
+                                clicked => { root.copy-path-requested(root.selected-path); }
 
-                                Text {
-                                    text: "Open File";
-                                    font-size: 12px;
-                                    font-weight: 600;
-                                    color: #ffffff;
-                                    horizontal-alignment: center;
-                                    vertical-alignment: center;
-                                }
-
-                                open-touch := TouchArea {
-                                    clicked => { root.open-file-requested(root.selected-path); }
-                                    mouse-cursor: pointer;
-                                }
+                                CopyIcon { width: 12px; height: 12px; icon-color: Theme.text-primary; }
                             }
-
-                            Rectangle {
+                            ActionButton {
                                 horizontal-stretch: 1;
-                                height: 32px;
-                                background: reveal-touch.has-hover ? Theme.bg-hover : Theme.bg-card;
-                                border-radius: 6px;
-                                border-width: 1px;
-                                border-color: reveal-touch.has-hover ? Theme.border-strong : Theme.border;
+                                label: "Open";
+                                primary: true;
+                                clicked => { root.open-file-requested(root.selected-path); }
+                            }
+                            ActionButton {
+                                horizontal-stretch: 1;
+                                label: "Reveal";
+                                clicked => { root.reveal-in-explorer(root.selected-path); }
+                            }
+                        }
 
-                                Text {
-                                    text: "Show in Folder";
-                                    font-size: 12px;
-                                    font-weight: 500;
-                                    color: Theme.text-primary;
-                                    horizontal-alignment: center;
-                                    vertical-alignment: center;
-                                }
+                        Rectangle { height: 1px; background: Theme.border; }
 
-                                reveal-touch := TouchArea {
-                                    clicked => { root.reveal-in-explorer(root.selected-path); }
-                                    mouse-cursor: pointer;
+                        Text { text: "EXTRACTED TEXT"; font-size: 10px; font-weight: 600; color: Theme.text-muted; letter-spacing: 1.2px; }
+
+                        // Clickable OCR Regions (click to highlight on screenshot)
+                        if root.highlight-boxes.length > 0 : ScrollView {
+                            vertical-stretch: 1;
+                            VerticalLayout {
+                                spacing: 4px;
+                                for box[bidx] in root.highlight-boxes : Rectangle {
+                                    background: bidx == root.selected-region-idx ? Theme.accent-subtle : (reg-ta.has-hover ? Theme.bg-hover : Theme.bg-card);
+                                    border-radius: 4px;
+                                    border-width: 1px;
+                                    border-color: bidx == root.selected-region-idx ? Theme.accent : (box.is-match ? Theme.border-strong : Theme.border);
+
+                                    HorizontalLayout {
+                                        padding: 6px;
+                                        spacing: 6px;
+                                        Text {
+                                            text: box.text;
+                                            font-size: 11px;
+                                            color: box.is-match ? Theme.accent-hover : Theme.text-secondary;
+                                            wrap: word-wrap;
+                                            horizontal-stretch: 1;
+                                        }
+                                        Text {
+                                            text: box.confidence + "%";
+                                            font-size: 9px;
+                                            color: Theme.text-muted;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+
+                                    reg-ta := TouchArea {
+                                        clicked => {
+                                            root.selected-region-idx = bidx;
+                                            root.show-ocr-boxes = true;
+                                        }
+                                        mouse-cursor: pointer;
+                                    }
                                 }
                             }
                         }
 
-                        // OCR text section
-                        if root.selected-ocr-text != "" : VerticalLayout {
-                            spacing: 8px;
-
-                            Rectangle {
-                                height: 1px;
-                                background: Theme.border;
-                            }
-
-                            Text {
-                                text: "EXTRACTED TEXT";
-                                font-size: 10px;
-                                font-weight: 600;
-                                color: Theme.text-muted;
-                                letter-spacing: 1.2px;
-                            }
-
-                            ScrollView {
-                                vertical-stretch: 1;
-                                max-height: 200px;
-
+                        if root.highlight-boxes.length == 0 : ScrollView {
+                            vertical-stretch: 1;
+                            VerticalLayout {
+                                alignment: start;
                                 Text {
-                                    text: root.selected-ocr-text;
+                                    text: root.selected-ocr-text != "" ? root.selected-ocr-text : "No OCR text extracted for this screenshot yet.";
                                     font-size: 12px;
                                     color: Theme.text-secondary;
                                     wrap: word-wrap;
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
 
-                        // Stretch filler
-                        Rectangle {
-                            vertical-stretch: 1;
-                        }
+    // ==================== Explicit Duplicate Delete Confirmation Dialog ====================
+    if root.confirm-delete-visible : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Theme.bg-overlay;
+
+        TouchArea {}
+
+        Rectangle {
+            width: 440px;
+            height: 190px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            background: Theme.bg-secondary;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border-strong;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+
+                Text { text: "Confirm Permanent File Deletion"; font-size: 15px; font-weight: 600; color: Theme.error-color; }
+                Text {
+                    text: "This will permanently delete the file from disk and remove it from the index:\n" + root.pending-delete-path;
+                    font-size: 12px;
+                    color: Theme.text-secondary;
+                    wrap: word-wrap;
+                }
+                Rectangle { vertical-stretch: 1; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Rectangle { horizontal-stretch: 1; }
+                    ActionButton {
+                        label: "Cancel";
+                        clicked => { root.confirm-delete-visible = false; }
+                    }
+                    ActionButton {
+                        label: "Delete Permanently";
+                        danger: true;
+                        clicked => { root.confirm-delete-duplicate(); }
                     }
                 }
             }

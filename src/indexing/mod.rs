@@ -1,4 +1,5 @@
-// Indexing module - orchestrates the indexing pipeline
+//! Indexing subsystem.
+
 pub mod engine;
 
-pub use engine::IndexingEngine;
+pub use engine::{IndexingEngine, ScanSummary};
