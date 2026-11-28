@@ -1,0 +1,97 @@
+[package]
+name = "screenshot-organizer"
+version = "0.1.0"
+edition = "2021"
+description = "A local-first AI screenshot search engine"
+build = "build.rs"
+
+[dependencies]
+# UI Framework
+slint = "1.9"
+
+# Database
+rusqlite = { version = "0.32", features = ["bundled", "backup"] }
+
+# Async runtime
+tokio = { version = "1", features = ["full"] }
+
+# Image processing
+image = { version = "0.25", features = ["png", "jpeg", "webp", "bmp", "tiff"] }
+
+# File hashing
+sha2 = "0.10"
+hex = "0.4"
+
+# Image hashing (perceptual)
+img_hash = "4.0"
+
+# Serialization
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Date/time
+chrono = { version = "0.4", features = ["serde"] }
+
+# File watching
+notify = "7"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Error handling
+anyhow = "1"
+thiserror = "2"
+
+# Directory paths
+dirs = "6"
+
+# Glob patterns
+glob = "0.3"
+
+# File metadata
+walkdir = "2"
+
+# UUID
+uuid = { version = "1", features = ["v4"] }
+
+# Bytemuck for safe byte casting
+bytemuck = { version = "1", features = ["derive"] }
+
+# ONNX Runtime for AI models (CLIP/OCR)
+ort = { version = "2", features = ["download-binaries"] }
+
+# Tokenizer for CLIP text encoding
+tokenizers = { version = "0.21", features = [] }
+
+# ndarray for tensor operations
+ndarray = "0.16"
+
+# Rayon for CPU parallelism
+rayon = "1"
+
+# Native file dialog
+rfd = "0.15"
+
+# Open files/URLs
+open = "5"
+
+# Percent encoding
+percent-encoding = "2"
+
+# Tempfile
+tempfile = "3"
+
+# Rand
+rand = "0.9"
+
+[build-dependencies]
+slint-build = "1.9"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true
+
+[profile.dev]
+opt-level = 1
